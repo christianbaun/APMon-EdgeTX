@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: tests/check.lua
 -- Purpose: Test sensor handling, passthrough decoding and both UIs with simulated EdgeTX APIs.
--- Project version: 1.3.2
+-- Project version: 1.4.0
 -- Updated: 2026-11-27
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -1810,6 +1810,54 @@ do
   flightGPS('Betaflight', 'gpsaltitude', false, '--')
   data.Alt = {value=0}
   flightGPS('Betaflight', 'altitude', true, '--')
+end
+do
+  local cfg = loadScript('/SCRIPTS/APMON/config.lua')()
+  cfg.betaflightBattery = {
+    ['pack.yml']={voltage='pack',cells=4}, ['cell.yml']={voltage='cell',cells=4},
+    ['invalid.yml']={voltage='pack',cells=3.5},
+  }
+  local active, filename = 'Betaflight', 'pack.yml'
+  local monitor = core.new(cfg, nil, nil, {
+    get=function() return active end, modelFilename=function() return filename end,
+  })
+  data = {FM={value='ANGL!'}, RxBt={value=15.2}}
+  monitor:sample(true)
+  assert(monitor:batteryLabel() == 'Pack' and monitor:cellAverage() == '3.80 V')
+  assert(monitor:format('voltage') == '15.20 V')
+  assert(monitor:format('mode') == 'ANGLE' and monitor:fcModeHint() == 'Arm gesperrt')
+  assert(monitor:formatSensor(monitor.sources.mode) == 'ANGL!')
+  local checks = loadScript('/SCRIPTS/APMON/setup_check.lua')(function(name)
+    return loadScript('/SCRIPTS/APMON/' .. name .. '.lua')()
+  end)
+  assert(checks.check(5, monitor, nil, cfg) == 'Packspannung')
+  filename, data.RxBt.value = 'cell.yml', 3.8
+  monitor:sample(true)
+  assert(monitor:batteryLabel() == 'Zell-MW' and not monitor:cellAverage())
+  assert(monitor:format('voltage') == '3.80 V' and checks.check(5, monitor, nil, cfg) == 'Zellmittelspannung')
+  filename = 'invalid.yml'
+  monitor:sample(true)
+  assert(monitor:batteryLabel() == 'Pack' and not monitor:cellAverage())
+  filename = 'unconfigured.yml'
+  for _, spec in ipairs({
+    {'HOR?', 'HORIZON', 'Kein Rescue'}, {'STAB*', 'ANGLE'}, {'WAIT', 'GPS WAIT'},
+    {'!FS!', 'FAILSAFE'}, {'!ERR', '--', 'Arm gesperrt'}, {'RTH', 'GPS RESCUE'},
+    {'POSH', 'POS HOLD'}, {'ALTH', 'ALT HOLD'}, {'FUTURE!', 'FUTURE!'},
+  }) do
+    data.FM.value = spec[1]
+    monitor:sample(true)
+    assert(monitor:format('mode') == spec[2] and monitor:fcModeHint() == spec[3], spec[1])
+    assert(monitor:formatSensor(monitor.sources.mode) == spec[1] and not monitor.values.armed)
+  end
+  local _, _, _, tip = checks.check(5, monitor, nil, cfg)
+  assert(monitor:batteryLabel() == 'Akku?' and not monitor:cellAverage() and tip == 'Pack oder Zellmittel?')
+  filename, data.RxBt.current, data.FM.current = 'pack.yml', false, false
+  monitor:sample(true)
+  assert(not monitor:cellAverage() and not monitor:fcModeHint())
+  active, data.FM.value, data.FM.current = 'ArduPilot', 'STAB*', true
+  monitor:sample(true)
+  assert(monitor:format('mode') == 'STABILIZE' and monitor:batteryLabel() == 'Akku'
+    and not monitor:cellAverage() and not monitor:fcModeHint())
 end
 do
   local rx = loadScript('/SCRIPTS/APMON/pass.lua')(4, nil, true)

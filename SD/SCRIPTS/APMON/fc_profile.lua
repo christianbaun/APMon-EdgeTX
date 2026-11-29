@@ -1,12 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Local APMon preference, keyed by the EdgeTX model file, not its display name.
--- Project version: 1.3.2
+-- Project version: 1.4.0
 local current, checked = 'ArduPilot', nil
-local function path()
+local function modelFilename()
   if not model or type(model.getInfo) ~= 'function' then return end
   local info = model.getInfo()
   local name = type(info) == 'table' and info.filename
   if type(name) ~= 'string' or #name == 0 or #name > 64 then return end
+  return name
+end
+local function path()
+  local name = modelFilename()
+  if not name then return end
   name = string.gsub(name, '[^%w_.-]', function(c) return string.format('~%02x', string.byte(c)) end)
   return '/SCRIPTS/APMON/fc-' .. name .. '.cfg'
 end
@@ -44,4 +49,4 @@ local function set(name, now)
   current, checked = name, now
   return true
 end
-return { get = get, set = set }
+return { get = get, set = set, modelFilename = modelFilename }

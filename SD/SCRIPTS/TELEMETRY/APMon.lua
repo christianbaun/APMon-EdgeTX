@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/TELEMETRY/APMon.lua
 -- Purpose: Render the GX12/Boxer telemetry pages, menus and saved language choice.
--- Project version: 1.3.2
+-- Project version: 1.4.0
 -- Updated: 2026-11-26
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -461,7 +461,7 @@ local function run(event)
 
   -- The voltage card keeps the same position and size on both data pages.
   local boxLeft, legendX = split - 2, split + 4
-  local legend, legendWidth = fit(tr('Akku'), right - legendX - 3, small)
+  local legend, legendWidth = fit(tr(monitor:batteryLabel()), right - legendX - 3, small)
   local topRight = legendX + legendWidth + 2
   filled(boxLeft, 13, legendX - boxLeft - 2, 1)
   filled(topRight, 13, width - topRight, 1)
@@ -480,6 +480,9 @@ local function run(event)
     lcd.drawText(2, 18, fit(mode, leftRight - 2, modeFont), modeFont)
     if not monitor.betaflight then
       lcd.drawText(2, 27, v.armed == 1 and 'ARMED' or v.armed == 0 and 'DISARMED' or '--', small)
+    else
+      local hint = monitor:fcModeHint()
+      if hint then lcd.drawText(2, 27, fit(tr(hint), leftRight - 2, small), small) end
     end
     local fixes = {[0]='Keins', 'Nein', '2D', '3D', 'DGPS', 'RTKflt', 'RTKfix'}
     local fix = monitor.fix ~= nil and tr(fixes[monitor.fix] or '--')
@@ -493,6 +496,9 @@ local function run(event)
       local ekf = receiver.ekf and tostring(receiver.ekf.value) .. '/'
         .. tostring(receiver.age(receiver.ekf) or 0) .. 's' or '--'
       field(rightX, right, 49, 'EKF', ekf)
+    else
+      local average = monitor:cellAverage()
+      if average then field(rightX, right, 49, 'Zell-MW', (string.gsub(average, ' ', ''))) end
     end
   else
     local altitude = tr('Höhe')

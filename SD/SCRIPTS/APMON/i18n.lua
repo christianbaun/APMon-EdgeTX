@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/i18n.lua
 -- Purpose: Provide the extensible GUI language registry, translations and fallback rules.
--- Project version: 1.3.2
+-- Project version: 1.4.0
 -- Updated: 2026-11-26
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -28,6 +28,10 @@ Rad: Seite|Wheel: page
 ENT: Menu|ENT: menu
 Übersicht|Overview
 Akku|Battery
+Arm gesperrt|Arm blocked
+Kein Rescue|No Rescue
+Akku?|Batt?
+Zell-MW|Cell avg
 Flugwerte|Flight
 Lagedaten fehlen|No attitude data
 FC-Status|FC status
@@ -150,6 +154,7 @@ APMon: grosse Zone waehlen|APMon: select a large zone
 AKKU / STATUS / GPS|BATTERY / STATUS / GPS
 FLUG|FLIGHT
 Motoren|Motors
+FC-Hinweis|FC hint
 Akku (Spannung)|Battery (voltage)
 Akku (Strom)|Battery (current)
 Akku (Rest laut FC)|Battery (left, FC)

@@ -90,7 +90,18 @@ sportTelemetryPush = crossfireTelemetryPush
 local function noModelAccess() error('APMon must not mutate or access other model settings') end
 model = setmetatable({getInfo=function() return {filename='model01.yml'} end},
   {__index=noModelAccess, __newindex=noModelAccess})
-loadScript = function(path) return loadfile('SD' .. path) end
+local batterySettings = {}
+loadScript = function(path)
+  local loader = assert(loadfile('SD' .. path))
+  if path == '/SCRIPTS/APMON/config.lua' then
+    return function()
+      local cfg = loader()
+      cfg.betaflightBattery = batterySettings
+      return cfg
+    end
+  end
+  return loader
+end
 local profilePath = '/SCRIPTS/APMON/fc-model01.yml.cfg'
 io = {
   open = function(path, mode)
@@ -387,6 +398,26 @@ assert(not has('ARMED') and not has('DISARMED'))
 assert(not has('Motors', 'Motoren'))
 assert(not has('EKF') and not has('Last EKF set', 'EKF zuletzt'))
 frame('Betaflight mode from standard CRSF telemetry', 'Betaflight-Modus aus normaler CRSF-Telemetrie')
+expect('Batt?', 'Akku?')
+assert(not has('Arm blocked', 'Arm gesperrt') and not has('Cell avg', 'Zell-MW'))
+data.FM, data.RxBt = {'ANGL!'}, {15.2}
+batterySettings['model01.yml'] = {voltage='pack', cells=4}
+tick(20)
+expect('ANGLE')
+expect('Arm blocked', 'Arm gesperrt')
+expect('Pack')
+expect('Cell avg', 'Zell-MW')
+expect(color and '3.80 V' or '3.80V')
+frame('FC hint and reported pack voltage', 'FC-Hinweis und gemeldete Packspannung')
+data.FM, data.RxBt = {'HOR?'}, {3.8}
+batterySettings['model01.yml'] = {voltage='cell', cells=4}
+tick(20)
+expect('HORIZON')
+expect('No Rescue', 'Kein Rescue')
+expect('Cell avg', 'Zell-MW')
+expect(color and '3.80 V' or '3.80')
+assert(not has('Pack') and not has('Arm blocked', 'Arm gesperrt'))
+frame('Direct mean cell voltage is not divided again', 'Gemeldetes Zellmittel wird nicht erneut geteilt')
 data.Alt, data.GAlt, data.GSpd = nil, {25.7}, {0}
 tick(20)
 if not color then render(nextEvent) end
@@ -413,6 +444,15 @@ if color then tap('Setup check','Einrichtungscheck') else render(prev); render(e
 expect('Basic readings available', 'Basiswerte vorhanden')
 expect('Check fix for live GPS', 'Fix für Live-GPS prüfen')
 frame('Basic readings are available before GPS is confirmed', 'Basiswerte liegen auch ohne bestätigten GPS-Fix vor')
+for _ = 1, 5 do render(nextEvent) end
+expect('Mean cell voltage', 'Zellmittelspannung')
+expect('Source: RxBt', 'Quelle: RxBt')
+batterySettings['model01.yml'] = nil
+tick(20)
+expect('Battery voltage', 'Akkuspannung')
+expect('Pack or cell average?', 'Pack oder Zellmittel?')
+frame('Check what the battery source reports', 'Prüfen, welche Spannung die Quelle meldet')
+for _ = 1, 5 do render(prev) end
 data = {RQly={96}}
 tick(20)
 expect('No FC sensor readings', 'FC-Sensorwerte fehlen')

@@ -13,9 +13,9 @@ ExpressLRS im MAVLink-Modus. Das **Betaflight-Profil** liest die normalen
 CRSF-Sensoren, die EdgeTX bereitstellt. APMon läuft von der SD-Karte und
 benötigt zur Laufzeit weder einen Laptop noch ein Skript im Flight Controller.
 
-Der aktuelle Projektstand ist **Version 1.3.2**, siehe [VERSION](VERSION).
-Die COLOR-Übersicht blendet bei Betaflight **Motoren** aus und beschriftet
-den `GAlt`-Ersatz als **GPS-Höhe**. Siehe [Versionsnotizen zu v1.3.2](releases/v1.3.2.md).
+Der aktuelle Projektstand ist **Version 1.4.0**, siehe [VERSION](VERSION).
+Betaflight zeigt Flugmodus und FC-Hinweis getrennt an und unterscheidet
+Packspannung vom Zellmittel. Siehe [Versionsnotizen zu v1.4.0](releases/v1.4.0.md).
 
 Die GUI unterstützt **Englisch und Deutsch**. Englisch ist die Standardsprache.
 
@@ -262,13 +262,17 @@ APMon liest Betaflight-CRSF-Werte über EdgeTX, nicht über MAVLink oder MSP.
 Die [Wiki-Anleitung](https://github.com/christianbaun/APMon-EdgeTX/wiki/Betaflight-CRSF-DE)
 beschreibt Firmware-Build, FC-UART, Empfängereinstellungen und Sensorsuche.
 
-- **Akku und RC-Link:** Flugakkuspannung, Strom, gemeldeter Akkustand,
+- **Akku und RC-Link:** Spannung, Strom, gemeldeter Akkustand,
   verbrauchte mAh und Linkqualität, sofern EdgeTX die Quellen bereitstellt.
-  LQ allein bestätigt keine FC-Telemetrie.
+  LQ allein bestätigt keine FC-Telemetrie. `Akku?` kennzeichnet eine nicht
+  zugeordnete Spannungsart. Siehe [Betaflight-Akkuspannung](#betaflight-akkuspannung).
 - **Flugwerte und HUD:** Roll, Nick und Gier in Grad. Das HUD nutzt Roll
   und Nick und kennzeichnet eine eingefrorene Lage mit **HOLD**. `STAB`
   und `ANGL` erscheinen als **ANGLE**, `HOR` als **HORIZON**, `WAIT` als
-  **GPS WAIT** und `!FS!` als **FAILSAFE**.
+  **GPS WAIT** und `!FS!` als **FAILSAFE**. Bei bekannten Moduscodes erscheint
+  ein abschließendes `!` oder `?` separat als FC-Hinweis. Er bestätigt weder
+  Armed-Status noch GPS-Fix oder Flugbereitschaft. **Sensoren** zeigt den
+  unveränderten `FM`-Text.
 - **GPS und Höhe:** Ohne bestätigten Fix zeigt APMon bei Betaflight weder
   eine Live-Position noch GPS-Tempo oder den Höhenersatz `GAlt` an. In der
   Sensorliste bleiben die gemeldeten Werte sichtbar. Die Satellitenzahl kann
@@ -287,6 +291,28 @@ beschreibt Firmware-Build, FC-UART, Empfängereinstellungen und Sensorsuche.
 Auf der GX12: [Übersicht](images/screenshots/apmon-sw-gx12-overview-de-v1.1.0-2026-11-26-210700.png),
 [Flugwerte](images/screenshots/apmon-sw-gx12-flight-de-v1.1.0-2026-11-26-210702.png)
 und [HUD](images/screenshots/apmon-sw-gx12-hud-level-de-v1.1.0-2026-11-26-210704.png).
+
+### Betaflight-Akkuspannung
+
+Für die Standardquelle `RxBt` im Betaflight-Configurator per CLI
+`get report_cell_voltage` prüfen. `OFF` steht für Packspannung, `ON` für
+mittlere Zellspannung. In `/SCRIPTS/APMON/config.lua` unter `betaflightBattery` den
+**EdgeTX-Modelldateinamen** eintragen, nicht den Anzeigenamen. Beispiel:
+
+```lua
+betaflightBattery = {
+  ['model01.yml'] = { voltage = 'pack', cells = 4 },
+  ['model02.yml'] = { voltage = 'cell' },
+},
+```
+
+`pack` kennzeichnet die gemeldete Packspannung. Mit einer optionalen
+Zellenzahl `cells` von 1 bis 32 zeigt die Übersicht zusätzlich das
+berechnete Zellmittel, sofern die Quelle in Volt konfiguriert ist. `cell`
+bedeutet, dass der FC bereits ein Zellmittel meldet. APMon teilt es nicht
+erneut. Bei unbekannter Spannungsart hilft die Seite **Akkuspannung** im
+Einrichtungscheck. Keines der beiden Mittel misst die schwächste Zelle.
+APMon nach dem Bearbeiten der Datei neu starten.
 
 ## Installation
 

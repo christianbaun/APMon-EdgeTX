@@ -13,9 +13,9 @@ MAVLink mode. The **Betaflight** profile uses standard CRSF sensors exposed
 by EdgeTX. APMon runs from the radio's SD card and does not need a laptop
 or a flight-controller script during use.
 
-Current project version: **1.3.2**, recorded in [VERSION](VERSION).
-The COLOR dashboard omits the **Motors** row in Betaflight and labels the
-`GAlt` fallback **GPS altitude**. See the [v1.3.2 notes](releases/v1.3.2.md).
+Current project version: **1.4.0**, recorded in [VERSION](VERSION).
+Betaflight shows flight mode and FC hints separately and distinguishes pack
+voltage from mean cell voltage. See the [v1.4.0 notes](releases/v1.4.0.md).
 
 The GUI supports **English and German**, with English as the default.
 
@@ -260,13 +260,16 @@ APMon reads Betaflight's CRSF values through EdgeTX, not through MAVLink or
 MSP. The [Wiki guide](https://github.com/christianbaun/APMon-EdgeTX/wiki/Betaflight-CRSF-EN)
 covers the firmware build, FC UART, receiver settings and sensor discovery.
 
-- **Battery and RC link:** pack voltage, current, reported percentage,
+- **Battery and RC link:** voltage, current, reported percentage,
   used mAh and link quality when EdgeTX supplies the sources. LQ alone does
-  not prove FC telemetry is arriving.
+  not prove FC telemetry is arriving. `Batt?` means the voltage type has
+  not been mapped. See [Betaflight battery voltage](#betaflight-battery-voltage).
 - **Flight data and HUD:** roll, pitch and yaw in degrees. The HUD uses roll
   and pitch and marks a frozen attitude with **HOLD**. `STAB` and `ANGL`
   display as **ANGLE**, `HOR` as **HORIZON**, `WAIT` as **GPS WAIT** and
-  `!FS!` as **FAILSAFE**.
+  `!FS!` as **FAILSAFE**. For recognized mode codes, a trailing `!` or `?`
+  is shown separately as an FC hint. It does not confirm armed state,
+  GPS fix or flight readiness. **Sensors** retains the raw `FM` text.
 - **GPS and altitude:** without a verified fix, APMon withholds live
   coordinates, GPS speed and the `GAlt` fallback in Betaflight. The sensor list
   still shows the reported values, and satellite count can appear without a
@@ -284,6 +287,27 @@ covers the firmware build, FC UART, receiver settings and sensor discovery.
 On the GX12: [Overview](images/screenshots/apmon-sw-gx12-overview-en-v1.1.0-2026-11-26-213457.png),
 [Flight](images/screenshots/apmon-sw-gx12-flight-en-v1.1.0-2026-11-26-213458.png)
 and [HUD](images/screenshots/apmon-sw-gx12-hud-level-en-v1.1.0-2026-11-26-213500.png).
+
+### Betaflight battery voltage
+
+For the standard `RxBt` source, check `get report_cell_voltage` in the
+Betaflight Configurator CLI. `OFF` reports pack voltage and `ON` reports
+mean cell voltage. In `/SCRIPTS/APMON/config.lua`, use the EdgeTX **model filename**, not its
+display name, as the key in `betaflightBattery`. For example:
+
+```lua
+betaflightBattery = {
+  ['model01.yml'] = { voltage = 'pack', cells = 4 },
+  ['model02.yml'] = { voltage = 'cell' },
+},
+```
+
+`pack` labels the reported pack voltage. An optional `cells` value
+from 1 to 32 displays a calculated mean on the dashboard for a source
+configured in volts. `cell` means the FC already reports a mean and APMon
+does not divide it again. Check the **Battery voltage** page in the setup
+check if the type is unknown. Neither mean is a measurement of the weakest
+cell. Restart APMon after editing the file.
 
 ## Installation
 

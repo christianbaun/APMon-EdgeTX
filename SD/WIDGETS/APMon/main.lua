@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/WIDGETS/APMon/main.lua
 -- Purpose: Render the color dashboard, full-screen project menu and language selection.
--- Project version: 1.3.2
+-- Project version: 1.4.0
 -- Updated: 2026-11-27
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -506,10 +506,11 @@ local function refresh(widget, event, touch)
     local x, w, h = left + side + 8, inner - 2 * side - 16, readouts - top - 8
     rect(x, top, w, h, panel)
     local rowHeight = math.floor(h / 3)
-    local readings = {
+     local average = m:cellAverage()
+     local readings = {
       m:format('voltage'), m:format('current'), m:format('lq'),
       hudReadings and hudReadings.gpsFix(m, tr) or '--', m:format('satellites'),
-       not m.betaflight and (hudReadings and hudReadings.ekf(receiver) or '--') or nil,
+       average or (not m.betaflight and (hudReadings and hudReadings.ekf(receiver) or '--') or nil),
     }
     local function fits(font)
       for _, value in ipairs(readings) do
@@ -527,13 +528,14 @@ local function refresh(widget, event, touch)
       text(col, y, key, info, side)
       literal(col, y + layout.step, value, normal, side, valueFont)
     end
-    reading(left, 1, 'Akku', readings[1])
+     reading(left, 1, m:batteryLabel(), readings[1])
     reading(left, 2, 'Strom', readings[2])
     reading(left, 3, 'LQ', readings[3])
     local right = x + w + 8
     reading(right, 1, 'GPS Fix', readings[4])
     reading(right, 2, 'Satelliten', readings[5])
      if not m.betaflight then reading(right, 3, 'EKF', readings[6]) end
+     if average then reading(right, 3, 'Zell-MW', average) end
     local roll, pitch, frozen
     if hudReadings then
       if drawHUD then roll, pitch, frozen = hudReadings.horizon(m)
@@ -884,7 +886,7 @@ local function refresh(widget, event, touch)
     {
       { 'AKKU / STATUS / GPS' },
       { 'Flugmodus', m:format('mode') },
-      { 'Akku (Spannung)', m:format('voltage') },
+      { m.betaflight and m:batteryLabel() or 'Akku (Spannung)', m:format('voltage') },
       { 'Akku (Strom)', m:format('current') },
       { 'Akku (Rest laut FC)', m:format('remaining') },
       { 'Akku (Verbrauch)', m:format('used') },
@@ -909,6 +911,10 @@ local function refresh(widget, event, touch)
   if not m.betaflight then
     local armed = m.values.armed
     table.insert(groups[1], 3, { 'Motoren', armed == 1 and 'ARMED' or armed == 0 and 'DISARMED' or '--' })
+  else
+    local average, hint = m:cellAverage(), m:fcModeHint()
+    if average then table.insert(groups[1], 4, { 'Zell-MW', average }) end
+    if hint then table.insert(groups[1], 3, { 'FC-Hinweis', tr(hint), true }) end
   end
   local cellWidth = math.floor(z.w / 2)
   local firstY, footer = z.y + layout.header + 4, z.y + layout.footerY
@@ -927,7 +933,7 @@ local function refresh(widget, event, touch)
         local valueWidth = math.min(lcd.sizeText(value, bodyFlags), cellWidth - 80)
         text(x, y, field[1], normal, cellWidth - 24 - valueWidth, bodyFont)
         text(x + cellWidth - 16 - valueWidth, y, value,
-          string.find(value, '--', 1, true) and warn or normal, valueWidth, bodyFont)
+          (field[3] or string.find(value, '--', 1, true)) and warn or normal, valueWidth, bodyFont)
       end
     end
   end

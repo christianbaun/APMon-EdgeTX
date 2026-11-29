@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/core.lua
 -- Purpose: Read and validate EdgeTX sensors and merge optional ArduPilot passthrough data.
--- Project version: 1.3.2
+-- Project version: 1.4.0
 -- Updated: 2026-11-26
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -33,18 +33,26 @@ local function validated(def, value)
         and (not def.binary or value == 0 or value == 1) then return value end
   end
 end
+local bfModes = {STAB='ANGLE', ANGL='ANGLE', HOR='HORIZON', WAIT='GPS WAIT',
+  RTH='GPS RESCUE', POSH='POS HOLD', ALTH='ALT HOLD', ACRO='ACRO',
+  AIR='AIR', PASS='PASS', MANU='MANU', CHIR='CHIR'}
+local function betaflightMode(value)
+  if not value then return '--' end
+  if value == '!FS!' or value == '!FS!*' then return 'FAILSAFE' end
+  if value == '!ERR' or value == '!ERR*' then return '--', 'Arm gesperrt' end
+  local token, suffix = string.match(value, '^(%a+)([*!?]?)$')
+  local mode = bfModes[token]
+  if not mode then return value end
+  -- '*' has had different meanings. Do not derive arming or readiness from FM.
+  return mode, suffix == '!' and 'Arm gesperrt' or suffix == '?' and 'Kein Rescue' or nil
+end
 local function formatValue(key, def, value, betaflight)
   if value == nil then return '--' end
   if def.gps then return string.format('%.6f, %.6f', value.lat, value.lon) end
   if def.text then
     if key == 'mode' then
       if betaflight then
-        local base = string.match(value, '^(%a+)[*!?]?$')
-        if base == 'STAB' or base == 'ANGL' then return 'ANGLE' end
-        if base == 'HOR' then return 'HORIZON' end
-        if base == 'WAIT' then return 'GPS WAIT' end
-        if value == '!FS!' or value == '!FS!*' then return 'FAILSAFE' end
-        return base or value
+        return (betaflightMode(value))
       end
       local base = string.match(value, '^(%a+)%*?$')
       local names = { STAB = 'STABILIZE', LOIT = 'LOITER', GUID = 'GUIDED' }
@@ -91,6 +99,13 @@ function M.new(config, receiver, armedSummary, profile)
       self.hudRoll, self.hudPitch = nil, nil
     end
     self.last = now
+    local batteryConfig = betaflight and config.betaflightBattery
+    local battery = type(batteryConfig) == 'table' and profile.modelFilename
+      and batteryConfig[profile.modelFilename() or '']
+    self.batteryKind = type(battery) == 'table' and (battery.voltage == 'pack' or battery.voltage == 'cell')
+      and battery.voltage or nil
+    local cells = self.batteryKind == 'pack' and battery.cells
+    self.batteryCells = finite(cells) and cells >= 1 and cells <= 32 and cells % 1 == 0 and cells or nil
     self.api = type(getSourceValue) == 'function' and type(getFieldInfo) == 'function'
     self.values = {}
     self.fix = nil
@@ -194,10 +209,27 @@ function M.new(config, receiver, armedSummary, profile)
   function self:format(key, value)
     return formatValue(key, config.sensors[key], value == nil and self.values[key] or value, self.betaflight)
   end
+  function self:fcModeHint()
+    if not self.betaflight then return end
+    local _, hint = betaflightMode(self.values.mode)
+    return hint
+  end
+  function self:batteryLabel()
+    if not self.betaflight then return 'Akku' end
+    return self.batteryKind == 'pack' and 'Pack' or self.batteryKind == 'cell' and 'Zell-MW' or 'Akku?'
+  end
+  function self:cellAverage()
+    local voltage = self.values.voltage
+    local def = config.sensors.voltage
+    if voltage and self.batteryCells and def.unit == 'V' then
+      return formatValue('voltage', def, voltage / self.batteryCells, true)
+    end
+  end
   function self:lastSensorValue(entry)
     if entry.lastName == entry.name then return entry.lastValue end
   end
   function self:formatSensor(entry)
+    if self.betaflight and entry.key == 'mode' then return self:lastSensorValue(entry) or '--' end
     return formatValue(entry.key, config.sensors[entry.key], self:lastSensorValue(entry), self.betaflight)
   end
   function self:status()

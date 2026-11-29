@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/config.lua
 -- Purpose: Define sensor names, units, conversion factors and value validation limits.
--- Project version: 1.3.2
+-- Project version: 1.4.0
 -- Updated: 2026-11-26
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -17,6 +17,12 @@ return {
   -- Opt in only after confirming the active sensor really gives height above Home.
   -- Example for the standard ELRS MAVLink build: relativeAltitudeSensor = 'GAlt'.
   relativeAltitudeSensor = false,
+  -- Betaflight RxBt semantics, keyed by EdgeTX model filename.
+  -- Verify the FC setting first. 'cell' means reported average, not minimum.
+  betaflightBattery = {
+    -- ['model01.yml'] = { voltage = 'pack', cells = 4 },
+    -- ['model02.yml'] = { voltage = 'cell' },
+  },
   sensors = {
     voltage = { names = { 'RxBt' }, unit = 'V', decimals = 2, min = 0.1 },
     current = { names = { 'Curr' }, unit = 'A', decimals = 2, min = 0 },

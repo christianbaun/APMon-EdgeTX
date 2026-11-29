@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- APMon: read-only setup checks for telemetry features, shared by SW and COLOR.
--- Project version: 1.3.2
+-- Project version: 1.4.0
 local load = ...
 local defs = load('setup_defs')
 local checks, labels, tips, fixes = defs.checks, defs.labels, defs.tips, defs.fixes
@@ -56,6 +56,11 @@ local function check(index, monitor, receiver, config)
     local sensor = monitor.sources[key]
     local state = sensor and sensor.state or 'disabled'
     local status, source, tip, sourceLabel = sensorCheck(sensor, state)
+    if key == 'voltage' and state == 'valid' and monitor.betaflight then
+      if monitor.batteryKind == 'pack' then title = 'Packspannung'
+      elseif monitor.batteryKind == 'cell' then title = 'Zellmittelspannung'
+      else tip = 'Pack oder Zellmittel?' end
+    end
     if key == 'gps' and state == 'valid' then
       if monitor.betaflight then
         if monitor.gpsFixLabel ~= 'Bestätigt' then
