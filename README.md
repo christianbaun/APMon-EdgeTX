@@ -13,9 +13,9 @@ MAVLink mode. The **Betaflight** profile uses standard CRSF sensors exposed
 by EdgeTX. APMon runs from the radio's SD card and does not need a laptop
 or a flight-controller script during use.
 
-Current project version: **1.4.0**, recorded in [VERSION](VERSION).
-Betaflight shows flight mode and FC hints separately and distinguishes pack
-voltage from mean cell voltage. See the [v1.4.0 notes](releases/v1.4.0.md).
+Current project version: **1.4.1**, recorded in [VERSION](VERSION).
+The Betaflight battery menu makes clear whether the FC reports pack voltage
+or mean cell voltage. See the [v1.4.1 notes](releases/v1.4.1.md).
 
 The GUI supports **English and German**, with English as the default.
 
@@ -217,9 +217,9 @@ versions require separate testing.
 | Radio (display type, resolution) | Documented hardware checks |
 | --- | --- |
 | GX15 (color, 480 × 320) | ArduPilot and Betaflight: setup check in APMon 1.2.0. Betaflight CRSF bench test in 1.1.0. |
-| TX15 (color, 480 × 320) | ArduPilot: setup check in APMon 1.2.0. Betaflight CRSF: bench test in 1.3.1. |
+| TX15 (color, 480 × 320) | ArduPilot: setup check in APMon 1.2.0. Betaflight CRSF: bench test in 1.4.1. |
 | TX16S MK3 (color, 800 × 480) | ArduPilot: setup check in APMon 1.2.0. |
-| GX12 (monochrome, 128 × 64) | ArduPilot: setup check in APMon 1.2.0. Betaflight CRSF: bench test in 1.3.1. |
+| GX12 (monochrome, 128 × 64) | ArduPilot: setup check in APMon 1.2.0. Betaflight CRSF: bench test in 1.4.1. |
 | RadioMaster Zorro (monochrome, 128 × 64) | ArduPilot: setup check in APMon 1.0.0. |
 | Boxer (monochrome, 128 × 64) | Hardware testing pending. |
 | Other radios (varies by model) | Hardware testing pending. |
@@ -263,7 +263,7 @@ covers the firmware build, FC UART, receiver settings and sensor discovery.
 - **Battery and RC link:** voltage, current, reported percentage,
   used mAh and link quality when EdgeTX supplies the sources. LQ alone does
   not prove FC telemetry is arriving. `Batt?` means the voltage type has
-  not been mapped. See [Betaflight battery voltage](#betaflight-battery-voltage).
+  not been mapped. Set it in [Menu → Battery](#betaflight-battery-voltage).
 - **Flight data and HUD:** roll, pitch and yaw in degrees. The HUD uses roll
   and pitch and marks a frozen attitude with **HOLD**. `STAB` and `ANGL`
   display as **ANGLE**, `HOR` as **HORIZON**, `WAIT` as **GPS WAIT** and
@@ -292,22 +292,28 @@ and [HUD](images/screenshots/apmon-sw-gx12-hud-level-en-v1.1.0-2026-11-26-213500
 
 For the standard `RxBt` source, check `get report_cell_voltage` in the
 Betaflight Configurator CLI. `OFF` reports pack voltage and `ON` reports
-mean cell voltage. In `/SCRIPTS/APMON/config.lua`, use the EdgeTX **model filename**, not its
-display name, as the key in `betaflightBattery`. For example:
+mean cell voltage. In APMon, select the **Betaflight** profile, then scroll
+to **Menu → Battery**, below **Flight Controller**. For COLOR, open APMon
+full screen first. 3S preview examples: [GX12 SW (1.4.1)](images/screenshots/apmon-sw-gx12-battery-setup-betaflight-3s-preview-en-v1.4.1-2026-11-30-122536.png) · [TX15 COLOR (1.4.1)](images/screenshots/apmon-color-tx15-battery-setup-betaflight-3s-preview-en-v1.4.1-2026-11-30-122846.png).
 
-```lua
-betaflightBattery = {
-  ['model01.yml'] = { voltage = 'pack', cells = 4 },
-  ['model02.yml'] = { voltage = 'cell' },
-},
-```
+1. Tap or press **ENTER** on **Voltage type** (**FC** on SW). Choose **Pack
+   voltage from FC** for `OFF` or **Cell average from FC** for `ON`. The SW
+   labels are shorter. **Unknown** leaves the reading unchanged and shows the
+   CLI command. **Cell average from FC** shows **No calculation needed** in
+   place of the cell count. A reading above **5 V** instead prompts you to
+   check the voltage source. This is a source plausibility check, not a
+   battery warning. APMon neither changes the value nor switches the source type.
+2. For pack voltage, optionally select **Cell count**. Turn the wheel or
+   tap **−/+** on COLOR, then press **ENTER** or tap the row between the
+   buttons to stop editing. **Off** disables the mean calculation.
+3. Select **Save** to apply the choice for the active EdgeTX model. APMon
+   displays the active voltage source and previews the calculated mean before
+   saving. It does not change any FC settings.
 
-`pack` labels the reported pack voltage. An optional `cells` value
-from 1 to 32 displays a calculated mean on the dashboard for a source
-configured in volts. `cell` means the FC already reports a mean and APMon
-does not divide it again. Check the **Battery voltage** page in the setup
-check if the type is unknown. Neither mean is a measurement of the weakest
-cell. Restart APMon after editing the file.
+For a source in volts, APMon can calculate the mean from pack voltage and
+an explicit count and display it in the overview and HUD. It never divides a reported mean again or measures the
+weakest cell. Existing `betaflightBattery` entries in `config.lua` remain
+defaults until saved from the menu.
 
 ## Installation
 

@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/WIDGETS/APMon/main.lua
 -- Purpose: Render the color dashboard, full-screen project menu and language selection.
--- Project version: 1.4.0
+-- Project version: 1.4.1
 -- Updated: 2026-11-27
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -29,6 +29,7 @@ local diagnostics = module('diagnostics')
 local setup = module('setup_check', module)
 local gpsDetails = module('gps_details')
 local profile = module('fc_profile')
+local batterySetup = module('battery_setup')
 local drawHUD, hudReadings
 local options = { { 'Language', CHOICE, 1, i18n.choices }, { 'Clock', BOOL, 0 } }
 local logo
@@ -58,7 +59,7 @@ local function setView(widget, view, focus)
   widget.view, widget.focus = view, focus
 end
 local menuW, warningW = 148, 196
-local menuCount = 8
+local function menuCount(widget) return widget.monitor.betaflight and 9 or 8 end
 local regularFont = SMLSIZE or 0
 local headingFont = MIDSIZE or regularFont
 local menuSubtitleLines = {'ArduPilot Telemetry', 'Monitor for EdgeTX radios'}
@@ -67,7 +68,8 @@ local repoAddress = project.repo[1] .. project.repo[2]
 local versionLabel = 'APMon ' .. project.version
 local function layoutFor(widget, z)
   local layout = widget.menuLayout
-  if layout and layout.width == z.w and layout.height == z.h then return layout end
+  local choices = menuCount(widget)
+  if layout and layout.width == z.w and layout.height == z.h and layout.choices == choices then return layout end
 
   local regularFlags = regularFont + CUSTOM_COLOR
   local headingFlags = headingFont + CUSTOM_COLOR
@@ -97,18 +99,18 @@ local function layoutFor(widget, z)
   local divider = math.max(132, versionY + step + 4)
   local rowHeight = math.max(28, smallHeight + 9)
   local menuTop = divider + 10
-  local menuRowHeight = math.max(smallHeight + 5, math.min(rowHeight, math.floor((z.h - menuTop + 3) / menuCount)))
+  local menuRowHeight = math.max(smallHeight + 5, math.min(rowHeight, math.floor((z.h - menuTop + 3) / choices)))
   local languageTop = header + 14
   local messageStep = math.max(20, smallHeight + 2)
   layout = {
-    width = z.w, height = z.h, header = header,
+    width = z.w, height = z.h, header = header, choices = choices,
     clockFont = clockFont,
     subtitles = subtitles, subtitleY = subtitleY, repo = repo, repoY = repoY,
     versionY = versionY, versionWidth = versionWidth,
     divider = divider, menuTop = menuTop, languageTop = languageTop,
     smallHeight = smallHeight, step = step, rowHeight = rowHeight,
     menuRowHeight = menuRowHeight,
-    menuRows = math.max(1, math.min(menuCount, math.floor((z.h - menuTop + 3) / menuRowHeight))),
+    menuRows = math.max(1, math.min(choices, math.floor((z.h - menuTop + 3) / menuRowHeight))),
     languageRows = math.max(1, math.min(5, math.floor((z.h - smallHeight - 16 - languageTop) / rowHeight))),
     footerY = z.h - messageStep - smallHeight - 6, messageStep = messageStep,
     buttonHeight = math.max(24, smallHeight + 6),
@@ -118,8 +120,9 @@ local function layoutFor(widget, z)
 end
 local function rows(widget, layout)
   if widget.view == 'menu' then
-    return layout.menuTop, math.max(1, widget.focus - layout.menuRows + 1), menuCount, layout.menuRows
+    return layout.menuTop, math.max(1, widget.focus - layout.menuRows + 1), menuCount(widget), layout.menuRows
   end
+  if widget.view == 'battery' then return layout.languageTop + 2 * layout.step, 1, batterySetup.count, batterySetup.count end
   local count = widget.view == 'profile' and 3 or #i18n.languages + 1
   return layout.languageTop, math.max(1, widget.focus - layout.languageRows + 1), count, layout.languageRows
 end
@@ -347,18 +350,36 @@ local function handleInput(widget, z, layout, event, touch)
   if exit then
     if widget.view == 'menu' then setView(widget)
     elseif widget.view == 'profile' then setView(widget, 'menu', 7)
+    elseif widget.view == 'battery' then
+      widget.batteryDraft = nil
+      setView(widget, 'menu', 8)
     else setView(widget, 'menu', 1) end
     return
   end
   local top, first, count, visibleChoices = rows(widget, layout)
   if widget.view == 'menu' then rowHeight = layout.menuRowHeight end
-  if event == EVT_VIRTUAL_NEXT then widget.focus = widget.focus % count + 1
+  local draft = widget.view == 'battery' and widget.batteryDraft
+  if draft and (event == EVT_VIRTUAL_NEXT or event == EVT_VIRTUAL_PREV) then
+    local step = event == EVT_VIRTUAL_NEXT and 1 or -1
+    if draft.editing then batterySetup.adjust(draft, step)
+    else widget.focus = batterySetup.move(draft, widget.focus, step) end
+    return
+  elseif event == EVT_VIRTUAL_NEXT then widget.focus = widget.focus % count + 1
   elseif event == EVT_VIRTUAL_PREV then widget.focus = (widget.focus - 2) % count + 1 end
   if tap then
     if not inButton(top, math.min(visibleChoices, count - first + 1) * rowHeight) then return end
     local row = tap.y - top
     if row % rowHeight >= rowHeight - 3 then return end
-    widget.focus, enter = first + math.floor(row / rowHeight), true
+    local choice = first + math.floor(row / rowHeight)
+    if draft and not batterySetup.selectable(draft, choice) then return end
+    widget.focus, enter = choice, true
+    if draft and draft.editing then
+      if widget.focus == 2 and (tap.x < 60 or tap.x >= z.w - 60) then
+        batterySetup.adjust(draft, tap.x < 60 and -1 or 1)
+        return
+      end
+      if widget.focus ~= 2 then draft.editing = false end
+    end
   end
   if not enter then return end
   if widget.view == 'menu' then
@@ -380,6 +401,9 @@ local function handleInput(widget, z, layout, event, touch)
     elseif widget.focus == 7 then
       widget.profileError = nil
       setView(widget, 'profile', widget.monitor.betaflight and 2 or 1)
+    elseif widget.focus == 8 and widget.monitor.betaflight then
+      widget.batteryDraft = batterySetup.open(widget.monitor, profile)
+      setView(widget, 'battery', 1)
     else setView(widget) end
   elseif widget.view == 'language' then
     -- EdgeTX persists widget options only via its own settings screen.
@@ -394,6 +418,13 @@ local function handleInput(widget, z, layout, event, touch)
       setView(widget, 'menu', 7)
     else
       widget.profileError = true
+    end
+  elseif draft then
+    local result = batterySetup.choose(draft, widget.focus, profile)
+    if result then
+      if result == 'saved' then widget.monitor:sample(true) end
+      widget.batteryDraft = nil
+      setView(widget, 'menu', 8)
     end
   end
 end
@@ -455,6 +486,7 @@ local function refresh(widget, event, touch)
   rect(z.x, z.y, z.w, layout.header, info)
   local heading = widget.view == 'language' and 'Sprache'
     or widget.view == 'profile' and 'Flugcontroller'
+    or widget.view == 'battery' and 'Akku'
     or widget.view == 'unsupported' and (widget.focus == 2 and 'FC-Meldungen' or 'Letzte Armed-Phase')
     or widget.view == 'warningDetail' and 'Letzte FC-Warnung'
     or messagePage(widget) and 'FC-Meldungen'
@@ -850,8 +882,22 @@ local function refresh(widget, event, touch)
     elseif widget.view == 'profile' and widget.profileError then
       text(left, z.h - layout.smallHeight - 8, 'Profil nicht gespeichert', warn, inner)
     end
+    local draft = widget.view == 'battery' and widget.batteryDraft
+    if draft then
+      local label = batterySetup.reportLabel(m, tr)
+      local voltage = m:format('voltage')
+      local valueWidth = lcd.sizeText(voltage, regularFont + CUSTOM_COLOR)
+      literal(left, layout.languageTop, label, info, inner - valueWidth - 8)
+      literal(left + inner - valueWidth, layout.languageTop, voltage, normal, valueWidth, regularFont)
+      local average = m:cellAverage(draft.kind, draft.cells)
+      if average then
+        literal(left, layout.languageTop + layout.step,
+          tr('Zell-MW (Vorschau)') .. ': ' .. average, info, inner)
+      end
+      if draft.error then text(left, z.h - layout.smallHeight - 8, 'Akku nicht gespeichert', warn, inner) end
+    end
     for i = first, math.min(count, first + visibleChoices - 1) do
-      local label
+      local label, batteryWarning
       if widget.view == 'menu' then
         label = i == 1 and tr('Sprache') .. ': ' .. i18n.language(language).name
           or i == 2 and 'FC-Meldungen'
@@ -860,17 +906,27 @@ local function refresh(widget, event, touch)
           or i == 5 and 'Letzte Armed-Phase'
           or i == 6 and 'GPS-Details'
           or i == 7 and 'Flugcontroller'
+          or i == 8 and m.betaflight and 'Akku'
           or 'Zurück'
       elseif widget.view == 'profile' and i <= 2 then
         local name = i == 1 and 'ArduPilot' or 'Betaflight'
         label = name .. ((i == 2) == m.betaflight and ' *' or '')
+      elseif draft then label, batteryWarning = batterySetup.label(draft, i, tr, false, m)
       else
         label = widget.view == 'language' and i <= #i18n.languages and i18n.languages[i].name or 'Zurück'
       end
       local y, selected = top + (i - first) * rowHeight, i == widget.focus
       rect(left, y, inner, rowHeight - 3, selected and info or panel)
       local inset = math.min(4, math.floor((rowHeight - 3 - layout.smallHeight) / 2))
-      text(left + 8, y + inset, (selected and '> ' or '') .. tr(label), selected and bg or normal, inner - 16)
+      if draft and draft.editing and i == 2 then
+        literal(left + 12, y + inset, '-', bg, 32)
+        literal(left + 48, y + inset, label, bg, inner - 96)
+        literal(left + inner - 22, y + inset, '+', bg, 20)
+      else
+        local note = draft and not batterySetup.selectable(draft, i)
+        text(left + 8, y + inset, (selected and '> ' or '') .. tr(label),
+          selected and bg or batteryWarning and warn or note and info or normal, inner - 16)
+      end
     end
     return
   end

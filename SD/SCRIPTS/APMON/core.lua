@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/core.lua
 -- Purpose: Read and validate EdgeTX sensors and merge optional ArduPilot passthrough data.
--- Project version: 1.4.0
+-- Project version: 1.4.1
 -- Updated: 2026-11-26
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -15,6 +15,9 @@
 local M = {}
 local function finite(v)
   return type(v) == 'number' and v == v and v > -math.huge and v < math.huge
+end
+local function validCellCount(cells)
+  return finite(cells) and cells >= 1 and cells <= 32 and cells % 1 == 0
 end
 local function validated(def, value)
   if def.text then
@@ -99,13 +102,15 @@ function M.new(config, receiver, armedSummary, profile)
       self.hudRoll, self.hudPitch = nil, nil
     end
     self.last = now
-    local batteryConfig = betaflight and config.betaflightBattery
-    local battery = type(batteryConfig) == 'table' and profile.modelFilename
-      and batteryConfig[profile.modelFilename() or '']
+    local filename = betaflight and profile.modelFilename and profile.modelFilename()
+    local battery = filename and profile.getBattery and profile.getBattery(filename, now)
+    if not battery and filename and type(config.betaflightBattery) == 'table' then
+      battery = config.betaflightBattery[filename]
+    end
     self.batteryKind = type(battery) == 'table' and (battery.voltage == 'pack' or battery.voltage == 'cell')
       and battery.voltage or nil
     local cells = self.batteryKind == 'pack' and battery.cells
-    self.batteryCells = finite(cells) and cells >= 1 and cells <= 32 and cells % 1 == 0 and cells or nil
+    self.batteryCells = validCellCount(cells) and cells or nil
     self.api = type(getSourceValue) == 'function' and type(getFieldInfo) == 'function'
     self.values = {}
     self.fix = nil
@@ -216,14 +221,22 @@ function M.new(config, receiver, armedSummary, profile)
   end
   function self:batteryLabel()
     if not self.betaflight then return 'Akku' end
-    return self.batteryKind == 'pack' and 'Pack' or self.batteryKind == 'cell' and 'Zell-MW' or 'Akku?'
+    return self.batteryKind == 'pack' and 'Akku' or self.batteryKind == 'cell' and 'Zell-MW' or 'Akku?'
   end
-  function self:cellAverage()
+  function self:cellAverage(kind, cells)
+    if kind == nil then kind, cells = self.batteryKind, self.batteryCells end
     local voltage = self.values.voltage
     local def = config.sensors.voltage
-    if voltage and self.batteryCells and def.unit == 'V' then
-      return formatValue('voltage', def, voltage / self.batteryCells, true)
+    if voltage and kind == 'pack' and validCellCount(cells) and def.unit == 'V' then
+      return formatValue('voltage', def, voltage / cells, true)
     end
+  end
+  function self:cellVoltageTooHigh()
+    local voltage = self.values.voltage
+    -- This is a sanity check for source interpretation, not a battery alarm.
+    -- Leave headroom above typical LiPo and Li-ion cell voltages. Do not guess
+    -- the source type or apply a chemistry-specific limit.
+    return voltage ~= nil and config.sensors.voltage.unit == 'V' and voltage > 5
   end
   function self:lastSensorValue(entry)
     if entry.lastName == entry.name then return entry.lastValue end

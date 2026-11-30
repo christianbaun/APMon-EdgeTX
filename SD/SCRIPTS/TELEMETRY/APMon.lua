@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/TELEMETRY/APMon.lua
 -- Purpose: Render the GX12/Boxer telemetry pages, menus and saved language choice.
--- Project version: 1.4.0
+-- Project version: 1.4.1
 -- Updated: 2026-11-26
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -30,6 +30,8 @@ local tracker = module('armed_summary').new(config.relativeAltitudeSensor)
 local receiver = module('pass', 12, tracker)
 local project = module('project')
 local profile = module('fc_profile')
+local batterySetup = module('battery_setup')
+local batteryDraft
 local monitor = core.new(config, receiver, tracker, profile)
 local page, language, menuItem, languageItem = 1, 1, 1, 1
 local showClock, saveError, selectedMessage, messageDetail = false, nil, nil, nil
@@ -198,6 +200,7 @@ local function projectMenu(width)
   local labels = { tr('Sprache') .. ': ' .. i18n.language(language).name, tr('FC-Meldungen'),
     tr('Uhr') .. ': ' .. tr(showClock and 'An' or 'Aus'), tr('Telemetrie-Diagnose'),
      tr('Letzte Armed-Phase'), tr('GPS-Details'), tr('Flugcontroller') }
+  if monitor.betaflight then labels[8] = tr('Akku') end
   local first = math.max(1, menuItem - 4)
   for i = first, first + 4 do menuOption(width, 25 + (i - first) * 8, labels[i], menuItem == i) end
 end
@@ -253,6 +256,8 @@ local function run(event)
   monitor:sample()
   if uiBetaflight ~= nil and uiBetaflight ~= monitor.betaflight then
     if view ~= 'data' then view = 'menu' end
+    if not monitor.betaflight and menuItem == 8 then menuItem = 7 end
+    batteryDraft = nil
     toolRenderer, messageDetail, messageList, selectedMessage = nil, nil, nil, nil
   end
   uiBetaflight = monitor.betaflight
@@ -328,10 +333,22 @@ local function run(event)
         saveError = 'Profil nicht gespeichert'
       end
     end
+  elseif view == 'battery' then
+    if exitEvent then view, batteryDraft = 'menu', nil
+    elseif step ~= 0 then
+      if batteryDraft.editing then batterySetup.adjust(batteryDraft, step)
+      else sensorIndex = batterySetup.move(batteryDraft, sensorIndex, step) end
+    elseif enterEvent then
+      local result = batterySetup.choose(batteryDraft, sensorIndex, profile)
+      if result then
+        if result == 'saved' then monitor:sample(true) end
+        view, batteryDraft = 'menu', nil
+      end
+    end
   elseif view == 'unsupported' then
     if enterEvent or exitEvent then view = 'menu' end
   elseif view == 'menu' then
-    if step ~= 0 then menuItem = (menuItem - 1 + step) % 7 + 1 end
+    if step ~= 0 then menuItem = (menuItem - 1 + step) % (monitor.betaflight and 8 or 7) + 1 end
     if exitEvent then view = 'data' end
     if enterEvent then
       if menuItem == 1 then view, languageItem = 'language', language
@@ -345,8 +362,10 @@ local function run(event)
         view = monitor.betaflight and 'unsupported' or 'summary'
       elseif menuItem == 6 then
         view = 'gps'
-      else
+      elseif menuItem == 7 then
         view, sensorIndex, saveError = 'profile', monitor.betaflight and 2 or 1, nil
+      elseif menuItem == 8 and monitor.betaflight then
+        view, sensorIndex, batteryDraft = 'battery', 1, batterySetup.open(monitor, profile)
       end
     end
   elseif enterEvent then
@@ -402,6 +421,22 @@ local function run(event)
   end
   if view == 'menu' then
     projectMenu(width)
+    return 0
+  end
+  if view == 'battery' then
+    menuHeader(width, tr('Akku'))
+    field(0, width - 2, 11, batterySetup.reportLabel(monitor, tr), monitor:format('voltage'))
+    local average = monitor:cellAverage(batteryDraft.kind, batteryDraft.cells)
+    if average then field(0, width - 2, 18, 'Zell-MW (Vorschau)', average) end
+    for i = 1, batterySetup.count do
+      local label = batterySetup.label(batteryDraft, i, monoText, true, monitor)
+      if i == 2 and batteryDraft.editing then label = '< ' .. label .. ' >' end
+      menuOption(width, 25 + (i - 1) * 7, label, sensorIndex == i)
+    end
+    if batteryDraft.error then text(55, tr('Akku nicht gespeichert'))
+    elseif batteryDraft.editing then text(55, tr('Rad: Wert, ENT: OK'))
+    elseif sensorIndex == 1 then text(55, tr('ENT: Art wechseln'))
+    elseif sensorIndex == 2 and batteryDraft.kind == 'pack' then text(55, tr('ENT: Zahl bearbeiten')) end
     return 0
   end
   if view == 'profile' then

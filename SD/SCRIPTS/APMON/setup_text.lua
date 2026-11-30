@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Setup-only translations. Compile this catalogue separately on SW.
--- Project version: 1.4.0
+-- Project version: 1.4.1
 local english = [[
 
 GPS-Koordinaten|GPS coordinates
@@ -8,7 +8,7 @@ GPS-Fixtyp|GPS fix type
 Akkuspannung|Battery voltage
 Packspannung|Pack voltage
 Zellmittelspannung|Mean cell voltage
-Pack oder Zellmittel?|Pack or cell average?
+Menü > Akku: Art prüfen|Menu > Battery: check type
 Stromsensor|Current sensor
 mAh-Zähler|mAh counter
 Nicht konfiguriert|Not configured

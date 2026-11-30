@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/i18n.lua
 -- Purpose: Provide the extensible GUI language registry, translations and fallback rules.
--- Project version: 1.4.0
+-- Project version: 1.4.1
 -- Updated: 2026-11-26
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -32,6 +32,23 @@ Arm gesperrt|Arm blocked
 Kein Rescue|No Rescue
 Akku?|Batt?
 Zell-MW|Cell avg
+Spannungsart|Voltage type
+Packspannung|Pack voltage
+Packspannung vom FC|Pack voltage from FC
+Zellmittel|Cell average
+Zellmittel vom FC|Cell average from FC
+Keine Berechnung nötig|No calculation needed
+RxBt prüfen: zu hoch|Check RxBt: too high
+Spannung zu hoch|Voltage too high
+Zellenzahl|Cell count
+Speichern|Save
+Abbrechen|Cancel
+Gemeldet:|Reported:
+Zell-MW (Vorschau)|Cell avg (preview)
+Akku nicht gespeichert|Battery not saved
+Rad: Wert, ENT: OK|Wheel: value, ENT: OK
+ENT: Art wechseln|ENT: cycle type
+ENT: Zahl bearbeiten|ENT: edit count
 Flugwerte|Flight
 Lagedaten fehlen|No attitude data
 FC-Status|FC status
@@ -155,6 +172,8 @@ AKKU / STATUS / GPS|BATTERY / STATUS / GPS
 FLUG|FLIGHT
 Motoren|Motors
 FC-Hinweis|FC hint
+RxBt prüfen – Wert passt nicht zum Zellmittel|Check RxBt – too high for a cell average
+Spannungsquelle prüfen – Wert passt nicht zum Zellmittel|Check voltage source – too high for a cell average
 Akku (Spannung)|Battery (voltage)
 Akku (Strom)|Battery (current)
 Akku (Rest laut FC)|Battery (left, FC)
@@ -174,7 +193,6 @@ API fehlt: getSourceValue|Missing getSourceValue API
 Keine aktuellen FC-Daten|No current FC data
 FC-Meldung: --|FC message: --
 FC-Meldung / vor %ds|FC message / %ds ago
-Speichern|Save
 Datenquellen|Data sources
 EdgeTX-Sensoren|EdgeTX sensors
 Letzte FC-Textmeldung|Last FC text message

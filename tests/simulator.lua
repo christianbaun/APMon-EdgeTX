@@ -103,11 +103,12 @@ loadScript = function(path)
   return loader
 end
 local profilePath = '/SCRIPTS/APMON/fc-model01.yml.cfg'
+local batteryPath = '/SCRIPTS/APMON/battery-model01.yml.cfg'
 io = {
   open = function(path, mode)
     if path == '/SCRIPTS/APMON/VERSION' and mode == 'r' then return assert(hostIO.open('VERSION', 'r')) end
     if path == '/SCRIPTS/APMON/mono.cfg' and mode == 'r' then return {content=lang .. '\n1'} end
-    if path == profilePath then
+    if path == profilePath or path == batteryPath then
       if mode == 'r' then return sd[path] and {content=sd[path]} end
       return {content='', key=path}
     end
@@ -405,7 +406,7 @@ batterySettings['model01.yml'] = {voltage='pack', cells=4}
 tick(20)
 expect('ANGLE')
 expect('Arm blocked', 'Arm gesperrt')
-expect('Pack')
+expect('Battery', 'Akku')
 expect('Cell avg', 'Zell-MW')
 expect(color and '3.80 V' or '3.80V')
 frame('FC hint and reported pack voltage', 'FC-Hinweis und gemeldete Packspannung')
@@ -416,7 +417,7 @@ expect('HORIZON')
 expect('No Rescue', 'Kein Rescue')
 expect('Cell avg', 'Zell-MW')
 expect(color and '3.80 V' or '3.80')
-assert(not has('Pack') and not has('Arm blocked', 'Arm gesperrt'))
+assert(not has('Battery', 'Akku') and not has('Arm blocked', 'Arm gesperrt'))
 frame('Direct mean cell voltage is not divided again', 'Gemeldetes Zellmittel wird nicht erneut geteilt')
 data.Alt, data.GAlt, data.GSpd = nil, {25.7}, {0}
 tick(20)
@@ -450,7 +451,7 @@ expect('Source: RxBt', 'Quelle: RxBt')
 batterySettings['model01.yml'] = nil
 tick(20)
 expect('Battery voltage', 'Akkuspannung')
-expect('Pack or cell average?', 'Pack oder Zellmittel?')
+expect('Menu > Battery: check type', 'Menü > Akku: Art prüfen')
 frame('Check what the battery source reports', 'Prüfen, welche Spannung die Quelle meldet')
 for _ = 1, 5 do render(prev) end
 data = {RQly={96}}
@@ -462,4 +463,75 @@ render(nextEvent); render(nextEvent)
 expect('Unavailable', 'Nicht verfügbar')
 expect('Only with ArduPilot', 'Nur mit ArduPilot')
 frame('ArduPilot-specific status is unavailable', 'ArduPilot-spezifischer Status ist nicht verfügbar')
+render(exit); render(exit); render(exit)
+data.RxBt = {15.2}
+tick(20)
+openMenu()
+choose(8, 'Battery', 'Akku')
+local enType, deType = color and 'Voltage type: ' or 'FC: ', color and 'Spannungsart: ' or 'FC: '
+local enPack, dePack = color and 'Pack voltage from FC' or 'Pack voltage', color and 'Packspannung vom FC' or 'Packspannung'
+expect(enType .. 'Unknown', deType .. 'Unbekannt')
+expect(color and 'Betaflight CLI: get report_cell_voltage' or 'get report_cell_voltage')
+render(nextEvent)
+if color then assert(draws['> ' .. localize('Save', 'Speichern')])
+else assert(draws['>'].y == draws[localize('Save', 'Speichern')].y) end
+render(prev)
+expect('Reported: RxBt', 'Gemeldet: RxBt')
+expect('15.20 V')
+local previewEN = color and 'Cell avg (preview): 3.80 V' or 'Cell avg (preview)'
+local previewDE = color and 'Zell-MW (Vorschau): 3.80 V' or 'Zell-MW (Vorschau)'
+assert(not has(previewEN, previewDE))
+assert(not has('Battery type: Unknown', 'Akkutyp: Unbekannt'))
+render(enter)
+expect(enType .. enPack, deType .. dePack)
+render(nextEvent); render(enter)
+assert(sd[batteryPath] == nil)
+if color then
+  tap('+', '+')
+  tap('+', '+')
+  tap('-', '-')
+else
+  render(nextEvent)
+end
+render(nextEvent); render(nextEvent); render(nextEvent); render(enter)
+expect('Cell count: 4S', 'Zellenzahl: 4S')
+expect(previewEN, previewDE)
+if not color then expect('3.80 V') end
+frame('Choose the Betaflight battery settings', 'Betaflight-Akkueinstellungen wählen')
+assert(sd[batteryPath] == nil)
+render(nextEvent); render(enter)
+assert(sd[batteryPath] == 'pack 4\n')
+render(enter)
+expect(enType .. enPack, deType .. dePack)
+expect('Cell count: 4S', 'Zellenzahl: 4S')
+render(enter)
+expect(enType .. (color and 'Cell average from FC' or 'Cell average'),
+  deType .. (color and 'Zellmittel vom FC' or 'Zellmittel'))
+local warningEN = color and 'Check RxBt – too high for a cell average' or 'Check RxBt: too high'
+local warningDE = color and 'RxBt prüfen – Wert passt nicht zum Zellmittel' or 'RxBt prüfen: zu hoch'
+expect(warningEN, warningDE)
+assert(not has('No calculation needed', 'Keine Berechnung nötig'))
+assert(not has('Cell count: --', 'Zellenzahl: --'))
+expect('15.20 V')
+assert(not has(previewEN, previewDE))
+frame('A pack-sized voltage does not fit a cell average', 'Eine Packspannung passt nicht zum Zellmittel')
+data.RxBt = {3.8}
+tick(20)
+expect('3.80 V')
+expect('No calculation needed', 'Keine Berechnung nötig')
+assert(not has(warningEN, warningDE))
+render(exit)
+assert(sd[batteryPath] == 'pack 4\n', 'cancel changed the stored battery')
+render(exit)
+data.RxBt = {15.2}
+tick(20)
+expect('Battery', 'Akku')
+expect('Cell avg', 'Zell-MW')
+expect(color and '3.80 V' or '3.80V')
+render(nextEvent)
+if not color then render(nextEvent) end
+expect('HUD')
+expect('Cell avg', 'Zell-MW')
+expect(color and '3.80 V' or '3.80V')
+frame('Mean cell voltage in the HUD', 'Zellmittel im HUD')
 hostIO.write('done\t', count, '\n')

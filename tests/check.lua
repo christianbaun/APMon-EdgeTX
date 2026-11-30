@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: tests/check.lua
 -- Purpose: Test sensor handling, passthrough decoding and both UIs with simulated EdgeTX APIs.
--- Project version: 1.4.0
+-- Project version: 1.4.1
 -- Updated: 2026-11-27
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -1823,8 +1823,14 @@ do
   })
   data = {FM={value='ANGL!'}, RxBt={value=15.2}}
   monitor:sample(true)
-  assert(monitor:batteryLabel() == 'Pack' and monitor:cellAverage() == '3.80 V')
+  assert(monitor:batteryLabel() == 'Akku' and monitor:cellAverage() == '3.80 V')
+  assert(monitor:cellAverage('pack', 3) == '5.07 V' and monitor:cellAverage() == '3.80 V')
+  assert(not monitor:cellAverage('pack', 0) and not monitor:cellAverage('cell', 4))
   assert(monitor:format('voltage') == '15.20 V')
+  assert(monitor:cellVoltageTooHigh())
+  cfg.sensors.voltage.unit = 'mV'
+  assert(not monitor:cellVoltageTooHigh())
+  cfg.sensors.voltage.unit = 'V'
   assert(monitor:format('mode') == 'ANGLE' and monitor:fcModeHint() == 'Arm gesperrt')
   assert(monitor:formatSensor(monitor.sources.mode) == 'ANGL!')
   local checks = loadScript('/SCRIPTS/APMON/setup_check.lua')(function(name)
@@ -1835,9 +1841,16 @@ do
   monitor:sample(true)
   assert(monitor:batteryLabel() == 'Zell-MW' and not monitor:cellAverage())
   assert(monitor:format('voltage') == '3.80 V' and checks.check(5, monitor, nil, cfg) == 'Zellmittelspannung')
+  assert(not monitor:cellVoltageTooHigh())
+  data.RxBt.value = 5
+  monitor:sample(true)
+  assert(not monitor:cellVoltageTooHigh())
+  data.RxBt.value = 5.01
+  monitor:sample(true)
+  assert(monitor:cellVoltageTooHigh())
   filename = 'invalid.yml'
   monitor:sample(true)
-  assert(monitor:batteryLabel() == 'Pack' and not monitor:cellAverage())
+  assert(monitor:batteryLabel() == 'Akku' and not monitor:cellAverage())
   filename = 'unconfigured.yml'
   for _, spec in ipairs({
     {'HOR?', 'HORIZON', 'Kein Rescue'}, {'STAB*', 'ANGLE'}, {'WAIT', 'GPS WAIT'},
@@ -1850,10 +1863,10 @@ do
     assert(monitor:formatSensor(monitor.sources.mode) == spec[1] and not monitor.values.armed)
   end
   local _, _, _, tip = checks.check(5, monitor, nil, cfg)
-  assert(monitor:batteryLabel() == 'Akku?' and not monitor:cellAverage() and tip == 'Pack oder Zellmittel?')
+  assert(monitor:batteryLabel() == 'Akku?' and not monitor:cellAverage() and tip == 'Menü > Akku: Art prüfen')
   filename, data.RxBt.current, data.FM.current = 'pack.yml', false, false
   monitor:sample(true)
-  assert(not monitor:cellAverage() and not monitor:fcModeHint())
+  assert(not monitor:cellAverage() and not monitor:fcModeHint() and not monitor:cellVoltageTooHigh())
   active, data.FM.value, data.FM.current = 'ArduPilot', 'STAB*', true
   monitor:sample(true)
   assert(monitor:format('mode') == 'STABILIZE' and monitor:batteryLabel() == 'Akku'
@@ -2010,7 +2023,8 @@ do
         if fs[path] then return {value=fs[path]} end
         return sdIO.open(path, mode)
       end
-      assert(string.match(path, '^/SCRIPTS/APMON/fc%-[^/]+%.cfg$') or path == '/APMon-report.txt', path)
+      assert(string.match(path, '^/SCRIPTS/APMON/fc%-[^/]+%.cfg$')
+        or string.match(path, '^/SCRIPTS/APMON/battery%-[^/]+%.cfg$') or path == '/APMon-report.txt', path)
       if not writeDenied then return {value='', path=path} end
     end,
     read = function(file, n)
@@ -2024,6 +2038,42 @@ do
     end,
   }
   io, fstat = writable, nil
+  local prefs = loadScript('/SCRIPTS/APMON/fc_profile.lua')()
+  local other = loadScript('/SCRIPTS/APMON/fc_profile.lua')()
+  assert(not other.getBattery(modelFile, now))
+  assert(not prefs.setBattery('other.yml', 'pack', 4, now))
+  assert(not prefs.setBattery(modelFile, 'pack', 33, now))
+  assert(prefs.setBattery(modelFile, 'pack', 4, now))
+  local batteryPath = '/SCRIPTS/APMON/battery-model01.yml.cfg'
+  assert(fs[batteryPath] == 'pack 4\n')
+  assert(not other.getBattery(modelFile, now))
+  now = now + 201
+  assert(other.getBattery(modelFile, now).cells == 4)
+  writeDenied = true
+  assert(not prefs.setBattery(modelFile, 'cell', 4, now) and fs[batteryPath] == 'pack 4\n')
+  writeDenied = false
+  modelFile = 'model02.yml'
+  assert(not prefs.getBattery(modelFile, now))
+  fs['/SCRIPTS/APMON/battery-model02.yml.cfg'] = 'cell lipo\n'
+  assert(other.getBattery(modelFile, now).voltage == 'cell' and other.getBattery(modelFile, now).cells == nil)
+  modelFile = 'model01.yml'
+  assert(prefs.getBattery(modelFile, now).cells == 4)
+  assert(prefs.setBattery(modelFile, 'unknown', 0, now))
+  local savedCfg = loadScript('/SCRIPTS/APMON/config.lua')()
+  savedCfg.betaflightBattery[modelFile] = {voltage='pack',cells=4}
+  local batteryMonitor = core.new(savedCfg, nil, nil, {
+    get=function() return 'Betaflight' end, modelFilename=prefs.modelFilename, getBattery=prefs.getBattery,
+  })
+  data = {RxBt={value=15.2}}
+  batteryMonitor:sample(true)
+  assert(batteryMonitor:batteryLabel() == 'Akku?' and fs[batteryPath] == 'unknown\n')
+  fs[batteryPath] = 'pack 4 liion\n'
+  now = now + 201
+  batteryMonitor:sample(true)
+  assert(batteryMonitor:batteryLabel() == 'Akku' and batteryMonitor:cellAverage() == '3.80 V')
+  assert(prefs.setBattery(modelFile, 'pack', 0, now) and fs[batteryPath] == 'pack 0\n')
+  batteryMonitor:sample(true)
+  assert(batteryMonitor:batteryLabel() == 'Akku' and not batteryMonitor:cellAverage())
   colorDisplay, LCD_W, LCD_H, lcd.sizeText = false, 128, 64, nil
   data = { FM={value='STAB*'}, RQly={value=97}, RxBt={value=14.8}, Curr={value=2},
     Roll={value=0}, Ptch={value=math.pi/6}, Sats={value=12},

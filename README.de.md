@@ -13,9 +13,9 @@ ExpressLRS im MAVLink-Modus. Das **Betaflight-Profil** liest die normalen
 CRSF-Sensoren, die EdgeTX bereitstellt. APMon läuft von der SD-Karte und
 benötigt zur Laufzeit weder einen Laptop noch ein Skript im Flight Controller.
 
-Der aktuelle Projektstand ist **Version 1.4.0**, siehe [VERSION](VERSION).
-Betaflight zeigt Flugmodus und FC-Hinweis getrennt an und unterscheidet
-Packspannung vom Zellmittel. Siehe [Versionsnotizen zu v1.4.0](releases/v1.4.0.md).
+Der aktuelle Projektstand ist **Version 1.4.1**, siehe [VERSION](VERSION).
+Das Betaflight-Akkumenü macht deutlich, ob der FC die Packspannung oder
+das Zellmittel meldet. Siehe [Versionsnotizen zu v1.4.1](releases/v1.4.1.md).
 
 Die GUI unterstützt **Englisch und Deutsch**. Englisch ist die Standardsprache.
 
@@ -220,9 +220,9 @@ separat geprüft werden.
 | Sender (Displaytyp, Auflösung) | Dokumentierte Hardwaretests |
 | --- | --- |
 | GX15 (Farbe, 480 × 320) | ArduPilot und Betaflight: Einrichtungscheck mit APMon 1.2.0. Betaflight-CRSF-Bodentest mit 1.1.0. |
-| TX15 (Farbe, 480 × 320) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight-CRSF: Bodentest mit 1.3.1. |
+| TX15 (Farbe, 480 × 320) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight-CRSF: Bodentest mit 1.4.1. |
 | TX16S MK3 (Farbe, 800 × 480) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. |
-| GX12 (S/W, 128 × 64) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight-CRSF: Bodentest mit 1.3.1. |
+| GX12 (S/W, 128 × 64) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight-CRSF: Bodentest mit 1.4.1. |
 | RadioMaster Zorro (S/W, 128 × 64) | ArduPilot: Einrichtungscheck mit APMon 1.0.0. |
 | Boxer (S/W, 128 × 64) | Hardwaretest noch offen. |
 | Andere Sender (je nach Modell) | Hardwaretest noch offen. |
@@ -265,7 +265,7 @@ beschreibt Firmware-Build, FC-UART, Empfängereinstellungen und Sensorsuche.
 - **Akku und RC-Link:** Spannung, Strom, gemeldeter Akkustand,
   verbrauchte mAh und Linkqualität, sofern EdgeTX die Quellen bereitstellt.
   LQ allein bestätigt keine FC-Telemetrie. `Akku?` kennzeichnet eine nicht
-  zugeordnete Spannungsart. Siehe [Betaflight-Akkuspannung](#betaflight-akkuspannung).
+  zugeordnete Spannungsart. Die Zuordnung erfolgt über [Menü → Akku](#betaflight-akkuspannung).
 - **Flugwerte und HUD:** Roll, Nick und Gier in Grad. Das HUD nutzt Roll
   und Nick und kennzeichnet eine eingefrorene Lage mit **HOLD**. `STAB`
   und `ANGL` erscheinen als **ANGLE**, `HOR` als **HORIZON**, `WAIT` als
@@ -296,23 +296,31 @@ und [HUD](images/screenshots/apmon-sw-gx12-hud-level-de-v1.1.0-2026-11-26-210704
 
 Für die Standardquelle `RxBt` im Betaflight-Configurator per CLI
 `get report_cell_voltage` prüfen. `OFF` steht für Packspannung, `ON` für
-mittlere Zellspannung. In `/SCRIPTS/APMON/config.lua` unter `betaflightBattery` den
-**EdgeTX-Modelldateinamen** eintragen, nicht den Anzeigenamen. Beispiel:
+mittlere Zellspannung. In APMon das Profil **Betaflight** auswählen und bis
+**Menü → Akku** unterhalb von **Flugcontroller** blättern. Auf COLOR zuerst
+APMon im Vollbild öffnen. 3S-Vorschaubeispiele: [GX12 SW (1.4.1)](images/screenshots/apmon-sw-gx12-battery-setup-betaflight-3s-preview-de-v1.4.1-2026-11-30-122549.png) · [TX15 COLOR (1.4.1)](images/screenshots/apmon-color-tx15-battery-setup-betaflight-3s-preview-de-v1.4.1-2026-11-30-122859.png).
 
-```lua
-betaflightBattery = {
-  ['model01.yml'] = { voltage = 'pack', cells = 4 },
-  ['model02.yml'] = { voltage = 'cell' },
-},
-```
+1. **Spannungsart** (**FC** auf SW) antippen oder mit **ENTER** wechseln.
+   **Packspannung vom FC** entspricht `OFF`, **Zellmittel vom FC** entspricht
+   `ON`. Auf SW sind die Bezeichnungen kürzer. **Unbekannt** lässt den
+   Messwert unverändert und zeigt den CLI-Befehl. Bei **Zellmittel vom FC**
+   steht statt der Zellenzahl **Keine Berechnung nötig**. Bei einem Messwert
+   über **5 V** empfiehlt APMon stattdessen, die Spannungsquelle zu prüfen.
+   Das ist keine Akkuwarnung. Messwert und eingestellte Spannungsart bleiben
+   unverändert.
+2. Bei Packspannung optional **Zellenzahl** wählen. Mit dem Drehgeber oder
+   auf COLOR mit **−/+** einstellen. **ENTER** oder ein Tipp zwischen den
+   Tasten beendet die Bearbeitung. **Aus** deaktiviert die Berechnung.
+3. **Speichern** übernimmt die Auswahl für das aktive EdgeTX-Modell. APMon
+   zeigt die aktive Spannungsquelle und vor dem Speichern eine Vorschau des
+   berechneten Zellmittels. Es ändert keine FC-Einstellungen.
 
-`pack` kennzeichnet die gemeldete Packspannung. Mit einer optionalen
-Zellenzahl `cells` von 1 bis 32 zeigt die Übersicht zusätzlich das
-berechnete Zellmittel, sofern die Quelle in Volt konfiguriert ist. `cell`
-bedeutet, dass der FC bereits ein Zellmittel meldet. APMon teilt es nicht
-erneut. Bei unbekannter Spannungsart hilft die Seite **Akkuspannung** im
-Einrichtungscheck. Keines der beiden Mittel misst die schwächste Zelle.
-APMon nach dem Bearbeiten der Datei neu starten.
+Aus Packspannung in Volt und eingetragener Zellenzahl kann APMon das
+Zellmittel für Übersicht und HUD berechnen. Ein gemeldetes Zellmittel wird
+nicht erneut geteilt.
+Keines der beiden Mittel misst die schwächste Zelle. Vorhandene
+`betaflightBattery`-Einträge in `config.lua` gelten als Vorgabe, bis im
+Menü gespeichert wird.
 
 ## Installation
 
