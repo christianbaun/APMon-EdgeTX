@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/diagnostics.lua
 -- Purpose: Summarize EdgeTX sensor and FC passthrough status for both displays.
--- Project version: 1.5.1
--- Updated: 2026-11-26
+-- Project version: 1.5.2
+-- Updated: 2026-12-01
 -- Authors: Christian Baun
 -- Development assistance: OpenAI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -24,6 +24,17 @@ local fcSensor = {voltage=true, current=true, remaining=true, used=true, mode=tr
   heading=true, speed=true, satellites=true}
 function M.isOptional(entry)
   return entry.key ~= 'lq' and not basic[entry.key]
+end
+
+function M.sensorLabel(monitor, entry)
+  if entry.key ~= 'gps' or entry.state ~= 'valid' then
+    return M.stateLabel[entry.state], entry.state == 'valid'
+  end
+  -- A current, well-formed coordinate is not evidence of a GNSS fix.
+  local fix = monitor.gpsFixLabel
+  if not fix then return 'Fix unbestätigt', false end
+  if fix == 'Kein Fix' or fix == 'Kein GPS' then return fix, false end
+  return 'Fix bestätigt', true
 end
 
 function M.summary(monitor, receiver)

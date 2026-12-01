@@ -13,9 +13,9 @@ MAVLink mode. The **Betaflight** profile uses standard CRSF sensors exposed
 by EdgeTX. APMon runs from the radio's SD card and does not need a laptop
 or a flight-controller script during use.
 
-Current project version: **1.5.1**, recorded in [VERSION](VERSION).
-This update expands Betaflight arming diagnostics and improves the HUD and
-diagnostic screens. See the [v1.5.1 notes](releases/v1.5.1.md).
+Current project version: **1.5.2**, recorded in [VERSION](VERSION).
+This update makes GPS fix status and the arming disclaimer clearer.
+See the [v1.5.2 notes](releases/v1.5.2.md).
 
 The GUI supports **English and German**, with English as the default.
 
@@ -219,9 +219,9 @@ versions require separate testing.
 | Radio (display type, resolution) | Documented hardware checks |
 | --- | --- |
 | GX15 (color, 480 × 320) | ArduPilot and Betaflight: setup check in APMon 1.2.0. Betaflight CRSF bench test in 1.1.0. |
-| TX15 (color, 480 × 320) | ArduPilot: setup check in APMon 1.2.0. Betaflight 4.5.3 over CRSF: firmware detection, arming blocks and HUD in APMon 1.5.0. |
+| TX15 (color, 480 × 320) | ArduPilot: setup check in APMon 1.2.0. Betaflight over CRSF: HUD in 1.5.0, firmware detection and arming blocks in 1.5.1. |
 | TX16S MK3 (color, 800 × 480) | ArduPilot: setup check in APMon 1.2.0. |
-| GX12 (monochrome, 128 × 64) | ArduPilot: setup check in APMon 1.2.0. Betaflight CRSF: bench test in 1.4.1. |
+| GX12 (monochrome, 128 × 64) | ArduPilot: setup check in APMon 1.2.0. Betaflight over CRSF: telemetry in 1.4.1, arming blocks and GPS sensor status in 1.5.2. |
 | RadioMaster Zorro (monochrome, 128 × 64) | ArduPilot: setup check in APMon 1.0.0. |
 | Boxer (monochrome, 128 × 64) | Hardware testing pending. |
 | Other radios (varies by model) | Hardware testing pending. |
@@ -274,9 +274,13 @@ covers the firmware build, FC UART, receiver settings and sensor discovery.
   GPS fix or flight readiness. **Sensors** retains the raw `FM` text.
 - **GPS and altitude:** without a verified fix, APMon withholds live
   coordinates, GPS speed and the `GAlt` fallback in Betaflight. The sensor list
-  still shows the reported values, and satellite count can appear without a
-  fix. A valid `Alt` still takes priority. `GAlt` is not automatically height
-  above Home. [GX12 flight page without a confirmed fix, in German](images/screenshots/apmon-sw-gx12-flight-betaflight-no-gps-fix-de-v1.3.1-2026-11-27-160154.png).
+  still shows the reported values, but labels the GPS source **Fix unverified**
+  unless there is separate fix information. A satellite count or zero
+  coordinates are not evidence of a fix. On the TX15 and GX12, the sensor list showed
+  **Fix unverified** alongside a reported `0.000000, 0.000000`.
+  A valid `Alt` still takes priority.
+  `GAlt` is not automatically height above Home.
+  [GX12 flight page without a confirmed fix, in German](images/screenshots/apmon-sw-gx12-flight-betaflight-no-gps-fix-de-v1.3.1-2026-11-27-160154.png).
 - **Diagnostics:** open the [setup check](#telemetry-setup-check) for a
   next step. A missing optional source such as `Alt` does not mean FC
   telemetry is missing. FC messages, confirmed armed state, the armed summary
@@ -301,10 +305,10 @@ snapshot uses `MSP_STATUS` over ELRS/CRSF. The decoder accepts Betaflight
 browse the reasons or the paging buttons on COLOR. Snapshots go stale after
 10 seconds and are neither saved nor exported. **FC reports no blocks** is
 not flight clearance. No usable response means **Status unavailable**.
-On the TX15 with Betaflight 4.5.3 over CRSF, the bench test showed
-[an `ANGLE` block](images/screenshots/apmon-color-tx15-arming-blocks-betaflight-angle-en-v1.5.0-2026-12-01-125456.png)
-and a separate snapshot with no blocks reported. The GX12 arming check is
-not yet bench-tested.
+In the TX15 CRSF bench tests, APMon 1.5.2 showed
+[`THROTTLE` and `ANGLE` together](images/screenshots/apmon-color-tx15-arming-blocks-betaflight-throttle-angle-en-v1.5.2-2026-12-01-151820.png).
+A separate snapshot showed no blocks and the disclaimer directly underneath.
+On the GX12, the wheel switched between the two reported reasons in the [same snapshot](images/screenshots/apmon-sw-gx12-arming-blocks-betaflight-angle-2-of-2-en-v1.5.2-2026-12-01-152918.png).
 
 ### Betaflight battery voltage
 

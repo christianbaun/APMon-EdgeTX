@@ -457,6 +457,24 @@ else
   assert(not has('FC status', 'FC-Status') and not has('FC text', 'FC-Text'))
   frame('One full-width note for ArduPilot-only data', 'Ein Hinweis in voller Breite für ArduPilot-Daten')
 end
+do
+  local oldGPS = data.GPS
+  data.GPS = {{lat=0, lon=0}}
+  tick(20)
+  if color then tap('Sensors', 'Sensoren')
+  else render(enter); for _ = 1, 3 do render(nextEvent) end end
+  expect('Fix unverified', 'Fix unbestätigt')
+  if color then
+    expect('0.000000, 0.000000')
+    assert(has('Fix unverified', 'Fix unbestätigt').y == has('0.000000, 0.000000').y)
+  else
+    expect('Lat 0.000000')
+    expect('Lon 0.000000')
+  end
+  data.GPS = oldGPS
+  tick(20)
+  render(exit)
+end
 if color then tap('Setup check','Einrichtungscheck') else render(prev); render(prev); render(enter) end
 expect('Basic readings available', 'Basiswerte vorhanden')
 expect('Check fix for live GPS', 'Fix für Live-GPS prüfen')
@@ -529,8 +547,8 @@ expect('Cell count: 4S', 'Zellenzahl: 4S')
 render(enter)
 expect(enType .. (color and 'Cell average from FC' or 'Cell average'),
   deType .. (color and 'Zellmittel vom FC' or 'Zellmittel'))
-local warningEN = color and 'Check RxBt – too high for a cell average' or 'Check RxBt: too high'
-local warningDE = color and 'RxBt prüfen – Wert passt nicht zum Zellmittel' or 'RxBt prüfen: zu hoch'
+local warningEN = color and 'Check RxBt - too high for a cell average' or 'Check RxBt: too high'
+local warningDE = color and 'RxBt prüfen - Wert passt nicht zum Zellmittel' or 'RxBt prüfen: zu hoch'
 expect(warningEN, warningDE)
 assert(not has('No calculation needed', 'Keine Berechnung nötig'))
 assert(not has('Cell count: --', 'Zellenzahl: --'))
@@ -678,7 +696,7 @@ if color then tap('Start query', 'Abfrage starten'); tick(20) else startArming()
 status(132)
 assert(armQueries == 4)
 if color then
-  expect('2 arming blocks · 0 s ago', '2 Sperrgründe · vor 0 s')
+  expect('2 arming blocks - 0 s ago', '2 Sperrgründe - vor 0 s')
   expect('RXLOSS - RC signal missing', 'RXLOSS - RC-Signal fehlt')
   expect('THROTTLE - Throttle not low', 'THROTTLE - Gas nicht unten')
 else
@@ -695,8 +713,8 @@ expect('Snapshot stale', 'Momentaufnahme veraltet')
 assert(not has('FC reports no blocks', 'FC meldet keine Armsperre') and armQueries == 4)
 startArming()
 status(128)
-expect(color and '1 arming block · 0 s ago' or '1 arming block  0 s ago',
-  color and '1 Sperrgrund · vor 0 s' or '1 Sperrgrund  vor 0 s')
+expect(color and '1 arming block - 0 s ago' or '1 arming block  0 s ago',
+  color and '1 Sperrgrund - vor 0 s' or '1 Sperrgrund  vor 0 s')
 if not color then
   expect('THROTTLE')
   assert(not has('Wheel: browse  ENT: Update', 'Rad: blättern  ENT: Update'))
@@ -710,6 +728,11 @@ status(0)
 expect('0 s ago', 'vor 0 s')
 expect('FC reports no blocks', 'FC meldet keine Armsperre')
 expect('Not flight clearance', 'Keine Flugfreigabe')
+do
+  local result = has('FC reports no blocks', 'FC meldet keine Armsperre')
+  local notice = has('Not flight clearance', 'Keine Flugfreigabe')
+  assert(notice.x == result.x and notice.y > result.y and notice.y <= result.y + result.h + 4)
+end
 startArming()
 assert(not has('FC reports no blocks', 'FC meldet keine Armsperre'))
 tick(150)
@@ -749,7 +772,7 @@ if color then
   expect('NOGYRO - Gyro not detected', 'NOGYRO - Kein Gyro erkannt')
   local range
   for label in pairs(draws) do
-    if string.match(label, localize('^1–%d+ of 26 · 0 s ago$', '^1–%d+ von 26 · vor 0 s$')) then range = true end
+    if string.match(label, localize('^1%-%d+ of 26 %- 0 s ago$', '^1%-%d+ von 26 %- vor 0 s$')) then range = true end
   end
   assert(range, 'the reason range is needed when the list spans multiple pages')
   render(prev)

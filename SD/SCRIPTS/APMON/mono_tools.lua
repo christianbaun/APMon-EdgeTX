@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/mono_tools.lua
 -- Purpose: Draw the optional SW diagnostic screens on demand.
--- Project version: 1.5.1
+-- Project version: 1.5.2
 -- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI (code, tests and documentation)

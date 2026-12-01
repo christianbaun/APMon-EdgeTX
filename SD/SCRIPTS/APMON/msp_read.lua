@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Bounded MSPv1 framing for foreground CRSF reads. EdgeTX checks the outer CRC.
--- Project version: 1.5.1
+-- Project version: 1.5.2
 -- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex (code and tests)

@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: tests/check.lua
 -- Purpose: Test sensor handling, passthrough decoding and both UIs with simulated EdgeTX APIs.
--- Project version: 1.5.1
--- Updated: 2026-11-30
+-- Project version: 1.5.2
+-- Updated: 2026-12-01
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -949,6 +949,19 @@ assert(drawOf('Telemetry diagnostics', 1) and drawOf('98 %', 11) and drawOf('4/1
 assert(drawOf('Valid 0s', 27) and drawOf('Setup check', 57))
 monoDiag.run(EVT_VIRTUAL_ENTER)
 assert(drawOf('Sensors', 1) and drawOf('Alt', 11) and drawOf('7.5 m', 43))
+do
+  local diagnostics = loadScript('/SCRIPTS/APMON/diagnostics.lua')()
+  local entry = {key='gps', state='valid', lastValue={lat=0, lon=0}}
+  local monitor = {}
+  assert(diagnostics.sensorLabel(monitor, entry) == 'Fix unbestätigt')
+  monitor.gpsFixLabel = 'Kein Fix'
+  assert(diagnostics.sensorLabel(monitor, entry) == 'Kein Fix')
+  monitor.gpsFixLabel = 'DGPS'
+  local label, confirmed = diagnostics.sensorLabel(monitor, entry)
+  assert(label == 'Fix bestätigt' and confirmed)
+  entry.state = 'stale'
+  assert(diagnostics.sensorLabel(monitor, entry) == 'Veraltet')
+end
 data.Alt.current = false
 now = now + 20
 monoDiag.run(0)
@@ -1015,7 +1028,7 @@ assert(drawOf('Valid') and drawOf('Sensoren')) -- incoming text stays unchanged
 diagTap(diagColor, 'Sensors')
 assert(drawOf('Sensors', 8) and drawOf('Alt') and drawOf('7.5 m'))
 assert(drawOf('Stale') and drawOf('Not found'))
-local oldRange = assert(drawOf('1–6 / 16'))
+local oldRange = assert(drawOf('1-6 / 16'))
 diagTap(diagColor, 'Next')
 assert(not drawOf(oldRange.text) and drawOf('Previous'))
 diagTap(diagColor, 'Back')

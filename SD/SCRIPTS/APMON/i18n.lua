@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/i18n.lua
 -- Purpose: Provide the extensible GUI language registry, translations and fallback rules.
--- Project version: 1.5.1
--- Updated: 2026-11-30
+-- Project version: 1.5.2
+-- Updated: 2026-12-01
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -178,6 +178,8 @@ FC-Text|FC text
 FC-Status und -Text|FC status and text
 FC-Status (Passthrough)|FC status (passthrough)
 Gültig|Valid
+Fix unbestätigt|Fix unverified
+Fix bestätigt|Fix confirmed
 Ungültig|Invalid
 Unbekannt|Unknown
 Nicht gefunden|Not found
@@ -231,7 +233,7 @@ else
   for key, value in string.gmatch([[
 EdgeTX-Telemetrie:|EdgeTX telemetry:
 %d Sperrgründe|%d arming blocks
-%d–%d von %d|%d–%d of %d
+%d-%d von %d|%d-%d of %d
 Optional: %s (%s)|Optional: %s (%s)
 ArduPilot-Versionsmeldung und FC-Status prüfen|ArduPilot version message and FC status
 Zurück|Back
@@ -249,8 +251,8 @@ AKKU / STATUS / GPS|BATTERY / STATUS / GPS
 FLUG|FLIGHT
 Motoren|Motors
 FC-Hinweis|FC hint
-RxBt prüfen – Wert passt nicht zum Zellmittel|Check RxBt – too high for a cell average
-Spannungsquelle prüfen – Wert passt nicht zum Zellmittel|Check voltage source – too high for a cell average
+RxBt prüfen - Wert passt nicht zum Zellmittel|Check RxBt - too high for a cell average
+Spannungsquelle prüfen - Wert passt nicht zum Zellmittel|Check voltage source - too high for a cell average
 Akku (Spannung)|Battery (voltage)
 Akku (Strom)|Battery (current)
 Akku (Rest laut FC)|Battery (left, FC)

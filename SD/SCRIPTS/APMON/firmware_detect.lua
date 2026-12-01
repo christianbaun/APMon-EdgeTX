@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Foreground-only, read-only firmware identity probe. EdgeTX validates the
 -- outer CRSF CRC. MSP-over-CRSF framing: Betaflight telemetry/msp_shared.c.
--- Project version: 1.5.1
+-- Project version: 1.5.2
 -- Updated: 2026-11-30
 local receiver, profile = ...
 local transport = assert(loadScript('/SCRIPTS/APMON/msp_read.lua'))()

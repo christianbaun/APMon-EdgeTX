@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- APMon: local Betaflight battery editor shared by SW and COLOR.
--- Project version: 1.5.1
+-- Project version: 1.5.2
 local M = {count=4}
 local nextKind = {unknown='pack', pack='cell', cell='unknown'}
 local kinds = {unknown='Unbekannt', pack='Packspannung vom FC', cell='Zellmittel vom FC'}
@@ -40,9 +40,9 @@ function M.label(draft, index, tr, compact, monitor)
       if monitor:cellVoltageTooHigh() then
         local source = monitor.sources.voltage
         if source and source.name == 'RxBt' then
-          return tr(compact and 'RxBt prüfen: zu hoch' or 'RxBt prüfen – Wert passt nicht zum Zellmittel'), true
+          return tr(compact and 'RxBt prüfen: zu hoch' or 'RxBt prüfen - Wert passt nicht zum Zellmittel'), true
         end
-        return tr(compact and 'Spannung zu hoch' or 'Spannungsquelle prüfen – Wert passt nicht zum Zellmittel'), true
+        return tr(compact and 'Spannung zu hoch' or 'Spannungsquelle prüfen - Wert passt nicht zum Zellmittel'), true
       end
       return tr('Keine Berechnung nötig')
     end

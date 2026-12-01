@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/TELEMETRY/APMon.lua
 -- Purpose: Render the GX12/Boxer telemetry pages, menus and saved language choice.
--- Project version: 1.5.1
--- Updated: 2026-11-30
+-- Project version: 1.5.2
+-- Updated: 2026-12-01
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -516,6 +516,7 @@ local function run(event)
       text(57, tr('ENT: Abfrage starten'))
     else
       local hint, continuation = tr('ENT: Erneut abfragen'), nil
+      local noClearanceY
       local elapsed = result.time and getTime() - result.time
       if not elapsed then
         text(12, tr('Status nicht verfügbar'))
@@ -544,9 +545,12 @@ local function run(event)
         if reason then
           text(22, reason.name or tr('Unbekanntes Bit:') .. ' ' .. reason.bit)
           if reason.detail then text(32, tr(reason.detail)) end
-        else text(22, tr('FC meldet keine Armsperre')) end
+        else
+          text(22, tr('FC meldet keine Armsperre'))
+          noClearanceY = 32
+        end
       end
-      text(continuation and 43 or 46, tr('Keine Flugfreigabe'))
+      text(noClearanceY or (continuation and 43 or 46), tr('Keine Flugfreigabe'))
       if continuation then text(50, hint) end
       text(57, continuation or hint)
     end

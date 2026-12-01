@@ -13,9 +13,9 @@ ExpressLRS im MAVLink-Modus. Das **Betaflight-Profil** liest die normalen
 CRSF-Sensoren, die EdgeTX bereitstellt. APMon läuft von der SD-Karte und
 benötigt zur Laufzeit weder einen Laptop noch ein Skript im Flight Controller.
 
-Der aktuelle Projektstand ist **Version 1.5.1**, siehe [VERSION](VERSION).
-Das Update erweitert die Betaflight-Armsperrenabfrage und verbessert HUD und
-Diagnoseanzeigen. Siehe [Versionsnotizen zu v1.5.1](releases/v1.5.1.md).
+Der aktuelle Projektstand ist **Version 1.5.2**, siehe [VERSION](VERSION).
+Das Update macht den GPS-Fix und den Hinweis bei der Armsperrenabfrage
+deutlicher. Siehe [Versionsnotizen zu v1.5.2](releases/v1.5.2.md).
 
 Die GUI unterstützt **Englisch und Deutsch**. Englisch ist die Standardsprache.
 
@@ -221,9 +221,9 @@ separat geprüft werden.
 | Sender (Displaytyp, Auflösung) | Dokumentierte Hardwaretests |
 | --- | --- |
 | GX15 (Farbe, 480 × 320) | ArduPilot und Betaflight: Einrichtungscheck mit APMon 1.2.0. Betaflight-CRSF-Bodentest mit 1.1.0. |
-| TX15 (Farbe, 480 × 320) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight 4.5.3 über CRSF: Firmware-Erkennung, Armsperren und HUD mit APMon 1.5.0. |
+| TX15 (Farbe, 480 × 320) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight über CRSF: HUD mit 1.5.0, Firmware-Erkennung und Armsperren mit 1.5.1. |
 | TX16S MK3 (Farbe, 800 × 480) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. |
-| GX12 (S/W, 128 × 64) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight-CRSF: Bodentest mit 1.4.1. |
+| GX12 (S/W, 128 × 64) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight über CRSF: Telemetrie mit 1.4.1, Armsperren und GPS-Sensorstatus mit 1.5.2. |
 | RadioMaster Zorro (S/W, 128 × 64) | ArduPilot: Einrichtungscheck mit APMon 1.0.0. |
 | Boxer (S/W, 128 × 64) | Hardwaretest noch offen. |
 | Andere Sender (je nach Modell) | Hardwaretest noch offen. |
@@ -276,8 +276,11 @@ beschreibt Firmware-Build, FC-UART, Empfängereinstellungen und Sensorsuche.
   unveränderten `FM`-Text.
 - **GPS und Höhe:** Ohne bestätigten Fix zeigt APMon bei Betaflight weder
   eine Live-Position noch GPS-Tempo oder den Höhenersatz `GAlt` an. In der
-  Sensorliste bleiben die gemeldeten Werte sichtbar. Die Satellitenzahl kann
-  auch ohne Fix erscheinen. Ein gültiger `Alt`-Wert hat weiter Vorrang.
+  Sensorliste bleiben die gemeldeten Werte sichtbar. Ohne separate
+  Fixinformation steht bei der GPS-Quelle **Fix unbestätigt**. Weder
+  Satellitenzahl noch Nullkoordinaten belegen einen Fix. Auf TX15 und GX12 stand
+  bei `0.000000, 0.000000` entsprechend **Fix unbestätigt**. Ein gültiger
+  `Alt`-Wert hat weiter Vorrang.
   `GAlt` bedeutet nicht automatisch Höhe über Home.
   [GX12-Flugwerte ohne bestätigten Fix](images/screenshots/apmon-sw-gx12-flight-betaflight-no-gps-fix-de-v1.3.1-2026-11-27-160154.png).
 - **Diagnose:** Der [Einrichtungscheck](#einrichtungscheck-für-telemetriequellen)
@@ -305,10 +308,11 @@ ausgewertet. Mit dem Drehgeber oder auf COLOR per Touch durch die Gründe
 blättern. Nach 10 Sekunden ist die Momentaufnahme veraltet. Sie wird weder
 gespeichert noch exportiert. **FC meldet keine Armsperre** ist keine
 Flugfreigabe. Ohne verwertbare Antwort bleibt der **Status nicht verfügbar**.
-Der Bodentest auf der TX15 mit Betaflight 4.5.3 über CRSF zeigte
-[die Sperre `ANGLE`](images/screenshots/apmon-color-tx15-arming-blocks-betaflight-angle-de-v1.5.0-2026-12-01-125530.png)
-und bei einer weiteren Abfrage keine gemeldete Sperre. Der Bodentest der
-Armsperrenabfrage auf der GX12 steht noch aus.
+Beim CRSF-Bodentest auf der TX15 zeigte APMon 1.5.2 `THROTTLE` und `ANGLE`
+gleichzeitig. Bei einer weiteren Abfrage stand
+[**Keine Flugfreigabe** direkt unter **FC meldet keine Armsperre**](images/screenshots/apmon-color-tx15-arming-blocks-betaflight-none-reported-de-v1.5.2-2026-12-01-152338.png).
+Auf der GX12 ließen sich beide Gründe durchblättern. Auch dort stand
+[**Keine Flugfreigabe** direkt unter dem Ergebnis ohne gemeldete Sperre](images/screenshots/apmon-sw-gx12-arming-blocks-betaflight-none-reported-de-v1.5.2-2026-12-01-152855.png).
 
 ### Betaflight-Akkuspannung
 

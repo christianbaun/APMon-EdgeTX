@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- APMon: read-only setup checks for telemetry features, shared by SW and COLOR.
--- Project version: 1.5.1
+-- Project version: 1.5.2
 local load = ...
 local defs = load('setup_defs')
 local checks, labels, tips, fixes = defs.checks, defs.labels, defs.tips, defs.fixes

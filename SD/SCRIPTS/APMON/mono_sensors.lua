@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/mono_sensors.lua
 -- Purpose: Draw detailed sensor status on SW displays.
--- Project version: 1.5.1
--- Updated: 2026-11-22
+-- Project version: 1.5.2
+-- Updated: 2026-12-01
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -21,7 +21,8 @@ return function(_, width, sensorIndex, text)
     local position = sensorIndex .. '/' .. count
     ui.drawText(2, 11, ui.fit(entry.name, width - 6 - ui.textWidth(position, small), small), small)
     ui.rightText(width - 2, 11, position, small)
-    text(21, ui.monoText(ui.diagnostics.stateLabel[entry.state]))
+    local label = ui.diagnostics.sensorLabel(monitor, entry)
+    text(21, tr(label))
     text(33, tr('Letzter Wert') .. ':')
     local value = monitor:lastSensorValue(entry)
     if entry.key == 'gps' and value then

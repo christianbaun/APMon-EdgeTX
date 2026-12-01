@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/WIDGETS/APMon/main.lua
 -- Purpose: Render the color dashboard, full-screen project menu and language selection.
--- Project version: 1.5.1
--- Updated: 2026-11-30
+-- Project version: 1.5.2
+-- Updated: 2026-12-01
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -631,6 +631,7 @@ local function refresh(widget, event, touch)
       text(left, top + 2 * step, 'CRSF-Werkzeuge schließen', normal, inner)
     else
       local elapsed = armingElapsed(result)
+      local noClearanceY = back - step
       if not elapsed then
         text(left, top, 'Status nicht verfügbar', warn, inner)
         text(left, list, result.title, normal, inner)
@@ -646,11 +647,14 @@ local function refresh(widget, event, touch)
         local last = math.min(count, state.first + visible - 1)
         local position
         if count > visible then
-          position = string.format(tr('%d–%d von %d'), state.first, last, count)
+          position = string.format(tr('%d-%d von %d'), state.first, last, count)
         elseif count == 1 then position = tr('1 Sperrgrund')
         elseif count > 1 then position = string.format(tr('%d Sperrgründe'), count) end
-        literal(left, top, position and position .. ' · ' .. age or age, info, inner)
-        if count == 0 then text(left, list, 'FC meldet keine Armsperre', normal, inner) end
+        literal(left, top, position and position .. ' - ' .. age or age, info, inner)
+        if count == 0 then
+          text(left, list, 'FC meldet keine Armsperre', normal, inner)
+          noClearanceY = list + step
+        end
         for i = state.first, last do
           local reason = result.reasons[i]
           local label = reason.name or tr('Unbekanntes Bit:') .. ' ' .. reason.bit
@@ -662,7 +666,7 @@ local function refresh(widget, event, touch)
           button(left + half + 2, back - 2 * step, inner - half - 2, 'Weitere >', widget.focus == 4, step - 1)
         end
       end
-      text(left, back - step, 'Keine Flugfreigabe', info, inner)
+      text(left, noClearanceY, 'Keine Flugfreigabe', info, inner)
     end
     button(left, back, half - 2, result and 'Erneut abfragen' or 'Abfrage starten', widget.focus == 1)
     button(left + half + 2, back, inner - half - 2, 'Zurück', widget.focus == 2)
@@ -965,15 +969,16 @@ local function refresh(widget, event, touch)
         rect(left, y, inner, height - 3, panel)
         literal(left + 8, y + 4, entry.name, normal, nameWidth - 16)
         literal(left + nameWidth, y + 4, m:formatSensor(entry), normal, valueWidth - 8)
-        local color = entry.state == 'valid' and info
-          or entry.state == 'missing' and diagnostics.isOptional(entry) and normal or warn
-        rightText(left + inner - 8, y + 4, tr(state[entry.state]), color, inner - nameWidth - valueWidth - 8, regularFont)
+        local label, confirmed = diagnostics.sensorLabel(m, entry)
+        local color = confirmed and info
+          or (entry.state == 'valid' or entry.state == 'missing' and diagnostics.isOptional(entry)) and normal or warn
+        rightText(left + inner - 8, y + 4, tr(label), color, inner - nameWidth - valueWidth - 8, regularFont)
       end
       if first > 1 then button(left, back - height, half - 2, 'Vorige') end
       if first < last then button(left + half + 2, back - height, inner - half - 2, 'Weitere') end
       button(left, back, inner, 'Zurück')
       if count > 0 then
-        local range = string.format('%d–%d / %d', first, math.min(count, first + visible - 1), count)
+        local range = string.format('%d-%d / %d', first, math.min(count, first + visible - 1), count)
         rightText(left + inner - 8, back + 4, range, info, half - 16, regularFont)
       end
     end

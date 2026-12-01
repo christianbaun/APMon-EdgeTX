@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0
--- Project version: 1.5.1
+-- Project version: 1.5.2
 -- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex (code and tests)
