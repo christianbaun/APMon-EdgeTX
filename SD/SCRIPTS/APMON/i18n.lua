@@ -44,6 +44,9 @@ Abfrage starten|Start query
 Erneut abfragen|Query again
 ENT: Abfrage starten|ENT: start query
 ENT: Erneut abfragen|ENT: query again
+ENT: Update|ENT: Update
+(erneut abfragen)|(query again)
+Rad: blättern|Wheel: browse
 Status nicht verfügbar|Status unavailable
 FC-Status/Text: Nur AP|FC status/text: AP only
 Keine MSP-Antwort|No MSP response

@@ -477,6 +477,7 @@ local function run(event)
       text(32, tr('CRSF-Werkzeuge schließen'))
       text(57, tr('ENT: Abfrage starten'))
     else
+      local hint, continuation = tr('ENT: Erneut abfragen'), nil
       local elapsed = result.time and getTime() - result.time
       if not elapsed then
         text(12, monoText('Status nicht verfügbar'))
@@ -485,6 +486,14 @@ local function run(event)
         text(12, tr('Momentaufnahme veraltet'))
       else
         local count = #result.reasons
+        if count == 1 then
+          local label, detail = tr('ENT: Update'), tr('(erneut abfragen)')
+          local full = label .. ' ' .. detail
+          if textWidth(full, small) <= width then hint = full
+          else hint, continuation = label, detail end
+        elseif count > 1 then
+          hint = monoText('Rad: blättern') .. '  ' .. tr('ENT: Update')
+        end
         text(12, (count > 0 and arming.index .. '/' .. count .. '  ' or '')
           .. string.format(tr('vor %ds'), math.floor(elapsed / 100)))
         local reason = result.reasons[arming.index]
@@ -493,8 +502,9 @@ local function run(event)
           if reason.detail then text(32, monoText(reason.detail)) end
         else text(22, tr('FC meldet keine Armsperre')) end
       end
-      text(46, tr('Keine Flugfreigabe'))
-      text(57, tr('ENT: Erneut abfragen'))
+      text(continuation and 43 or 46, tr('Keine Flugfreigabe'))
+      if continuation then text(50, hint) end
+      text(57, continuation or hint)
     end
     return 0
   end

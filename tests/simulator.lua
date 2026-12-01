@@ -659,12 +659,23 @@ else
   render(nextEvent)
   expect('THROTTLE')
   expect('Throttle not low', 'Gas nicht unten')
+  expect('Wheel: browse  ENT: Update', 'Rad: blättern  ENT: Update')
 end
 expect('Not flight clearance', 'Keine Flugfreigabe')
 frame('The FC reports why arming is blocked', 'Der FC meldet die Armsperrgründe')
 tick(1000)
 expect('Snapshot stale', 'Momentaufnahme veraltet')
 assert(not has('FC reports no blocks', 'FC meldet keine Armsperre') and armQueries == 4)
+startArming()
+status(128)
+if not color then
+  expect('THROTTLE')
+  assert(not has('Wheel: browse  ENT: Update', 'Rad: blättern  ENT: Update'))
+  if de and LCD_W == 128 then
+    expect('ENT: Update')
+    expect('(erneut abfragen)')
+  else expect('ENT: Update (query again)', 'ENT: Update (erneut abfragen)') end
+end
 startArming()
 status(0)
 expect('FC reports no blocks', 'FC meldet keine Armsperre')
@@ -674,18 +685,18 @@ assert(not has('FC reports no blocks', 'FC meldet keine Armsperre'))
 tick(150)
 expect('Status unavailable', 'Status nicht verfügbar')
 expect('No MSP response', 'Keine MSP-Antwort')
-assert(armQueries == 9)
+assert(armQueries == 13)
 render(enter)
 if color then tap('Cancel', 'Abbrechen') else render(exit) end
 expect('Cancelled', 'Abgebrochen')
-assert(armQueries == 9)
+assert(armQueries == 13)
 render(exit)
 expect('Telemetry diagnostics', 'Telemetrie-Diagnose')
-assert(armQueries == 9 and sd[profilePath] == 'bf\n' and sd[reportPath] == report)
+assert(armQueries == 13 and sd[profilePath] == 'bf\n' and sd[reportPath] == report)
 if color then tap('Arming blocks', 'Armsperren') else render(enter) end
 render(enter)
 if color then app.background(widget) else app.background() end
 tick(20)
 expect('Cancelled', 'Abgebrochen')
-assert(armQueries == 9, 'leaving the foreground must not send MSP')
+assert(armQueries == 13, 'leaving the foreground must not send MSP')
 hostIO.write('done\t', count, '\n')
