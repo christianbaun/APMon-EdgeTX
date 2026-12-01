@@ -218,20 +218,21 @@ COLOR benötigt eine Widget-Zone von mindestens 440 × 252 Pixeln. Andere
 Auflösungen, Tastenbelegungen, Speicherbudgets und Firmwarestände müssen
 separat geprüft werden.
 
-| Sender (Displaytyp, Auflösung) | Dokumentierte Hardwaretests |
-| --- | --- |
-| GX15 (Farbe, 480 × 320) | ArduPilot und Betaflight: Einrichtungscheck mit APMon 1.2.0. Betaflight-CRSF-Bodentest mit 1.1.0. |
-| TX15 (Farbe, 480 × 320) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight über CRSF: HUD mit 1.5.0, Firmware-Erkennung und Armsperren mit 1.5.1. |
-| TX16S MK3 (Farbe, 800 × 480) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. |
-| GX12 (S/W, 128 × 64) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight über CRSF: Telemetrie mit 1.4.1, Armsperren und GPS-Sensorstatus mit 1.5.2. |
-| RadioMaster Zorro (S/W, 128 × 64) | ArduPilot: Einrichtungscheck mit APMon 1.0.0. |
-| Boxer (S/W, 128 × 64) | Hardwaretest noch offen. |
-| Andere Sender (je nach Modell) | Hardwaretest noch offen. |
+Die Tabelle nennt die auf Hardware getesteten APMon-Versionen. Ein Strich bedeutet, dass kein Test dokumentiert ist.
 
-Der dokumentierte ArduPilot-Referenzaufbau nutzt **EdgeTX 2.12.5** und
-**ExpressLRS 4.1.0** im MAVLink-Modus. Die Betaflight-Bodentests auf GX12 und
-GX15 umfassten Akkuwerte, Flugmodus, Lage-HUD und Diagnose. Daraus folgt
-keine Aussage zur Flugbereitschaft oder zu anderen Firmwarekombinationen.
+| Sender (Displaytyp, Auflösung) | ArduPilot über MAVLink | Betaflight über CRSF |
+| --- | --- | --- |
+| GX15 (Farbe, 480 × 320) | 1.2.0, 1.5.2 | 1.1.0, 1.2.0 |
+| TX15 (Farbe, 480 × 320) | 1.2.0 | 1.4.1, 1.5.0, 1.5.1, 1.5.2 |
+| TX16S MK3 (Farbe, 800 × 480) | 1.2.0 | 1.5.2 |
+| GX12 (S/W, 128 × 64) | 1.2.0 | 1.1.0, 1.4.1, 1.5.2 |
+| RadioMaster Zorro (S/W, 128 × 64) | 1.0.0 | — |
+| Boxer (S/W, 128 × 64) | — | — |
+| Andere Sender (je nach Modell) | — | — |
+
+Der ArduPilot-Referenzaufbau nutzt **EdgeTX 2.12.5** und **ExpressLRS 4.1.0**
+im MAVLink-Modus. Die Hardwaretests treffen keine Aussage zur Flugbereitschaft
+oder zu anderen Firmwarekombinationen.
 
 Für den vollständigen Funktionsumfang mit ArduPilot werden benötigt:
 
@@ -289,9 +290,9 @@ beschreibt Firmware-Build, FC-UART, Empfängereinstellungen und Sensorsuche.
   Armed-Status, Armed-Bilanz und EKF-Verlauf sind in diesem Profil nicht verfügbar. Auf SW
   fasst die Diagnose FC-Status und -Text unter **Nur mit ArduPilot** zusammen.
 
-| TX15 COLOR: Übersicht | TX15 COLOR: Lage-HUD |
+| TX15 COLOR: Übersicht | TX16S MK3 COLOR: Lage-HUD |
 | --- | --- |
-| ![APMon 1.5.0 mit Betaflight auf der TX15: GPS WAIT, Akkudaten und Linkqualität](images/screenshots/apmon-color-tx15-overview-betaflight-gps-wait-cell-average-de-v1.5.0-2026-12-01-125545.png) | ![APMon 1.5.0 Betaflight-HUD auf der TX15 mit Akkuwerten links sowie GPS und Linkqualität rechts](images/screenshots/apmon-color-tx15-hud-betaflight-cell-average-de-v1.5.0-2026-12-01-125542.png) |
+| ![APMon 1.5.0 mit Betaflight auf der TX15: GPS WAIT, Akkudaten und Linkqualität](images/screenshots/apmon-color-tx15-overview-betaflight-gps-wait-cell-average-de-v1.5.0-2026-12-01-125545.png) | ![APMon 1.5.2 Betaflight-HUD auf der TX16S MK3 mit Akkuwerten links sowie GPS und Linkqualität rechts](images/screenshots/apmon-color-tx16s-mk3-hud-betaflight-cell-average-de-v1.5.2-2026-12-01-175812.png) |
 
 Auf der GX12: [Übersicht](images/screenshots/apmon-sw-gx12-overview-de-v1.1.0-2026-11-26-210700.png),
 [Flugwerte](images/screenshots/apmon-sw-gx12-flight-de-v1.1.0-2026-11-26-210702.png)
@@ -445,11 +446,13 @@ die CRSF-Rohtelemetrie lesen. APMon sendet die reine Leseabfrage
 ArduPilot-Versionsmeldung zusammen mit dem FC-Status aus Passthrough.
 Ein eindeutiges, unterstütztes Ergebnis wird für das aktive EdgeTX-Modell
 gespeichert. Ohne Kennung, bei anderer Firmware oder widersprüchlichen
-Daten bleibt die bisherige Auswahl erhalten. Falls ein ArduPilot-Aufbau
-über MAVLink während der kurzen Abfrage keine Versionsmeldung weiterleitet,
-das Profil manuell wählen. Die normale Überwachung bleibt passiv. APMon
-ändert keine FC-Einstellungen.
-[TX15-Beispiel: Betaflight erkannt und Profil gespeichert](images/screenshots/apmon-color-tx15-fc-profile-betaflight-detected-de-v1.5.0-2026-12-01-143334.png).
+Daten bleibt die bisherige Auswahl erhalten. Über MAVLink kann während
+der kurzen Abfrage die Versionsmeldung ausbleiben. Auf der GX15 mit APMon
+1.5.2 kamen FC-Status und Meldungen an, obwohl die Erkennung uneindeutig
+blieb. Das bekannte Profil beibehalten oder manuell wählen. Die normale
+Überwachung bleibt passiv. APMon ändert keine FC-Einstellungen.
+[GX15: nicht eindeutig erkannt, Profil unverändert](images/screenshots/apmon-color-gx15-firmware-detect-ardupilot-inconclusive-de-v1.5.2-2026-12-01-160701.png) ·
+[TX15: Betaflight erkannt, Profil gespeichert](images/screenshots/apmon-color-tx15-fc-profile-betaflight-detected-de-v1.5.0-2026-12-01-143334.png).
 
 ### Automatisches Deployment unter Linux
 
