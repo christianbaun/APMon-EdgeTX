@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/WIDGETS/APMon/main.lua
 -- Purpose: Render the color dashboard, full-screen project menu and language selection.
--- Project version: 1.5.0
+-- Project version: 1.5.1
 -- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -75,21 +75,22 @@ local menuW, warningW = 148, 196
 local function menuCount(widget) return widget.monitor.betaflight and 9 or 8 end
 local regularFont = SMLSIZE or 0
 local headingFont = MIDSIZE or regularFont
-local menuSubtitleLines = {'ArduPilot Telemetry', 'Monitor for EdgeTX radios'}
-local menuSubtitle = menuSubtitleLines[1] .. ' ' .. menuSubtitleLines[2]
 local repoAddress = project.repo[1] .. project.repo[2]
 local versionLabel = 'APMon ' .. project.version
-local function layoutFor(widget, z)
+local function layoutFor(widget, z, language)
   local layout = widget.menuLayout
   local choices = menuCount(widget)
-  if layout and layout.width == z.w and layout.height == z.h and layout.choices == choices then return layout end
+  if layout and layout.width == z.w and layout.height == z.h and layout.choices == choices
+      and layout.language == language then return layout end
 
   local regularFlags = regularFont + CUSTOM_COLOR
   local headingFlags = headingFont + CUSTOM_COLOR
   local _, smallHeight = lcd.sizeText('Ag', regularFlags)
   local _, largeHeight = lcd.sizeText('Ag', headingFlags)
   local inner = z.w - 24
-  local subtitles = lcd.sizeText(menuSubtitle, regularFlags) <= inner and {menuSubtitle} or menuSubtitleLines
+  local subtitle, firmwares = i18n.text(language, 'EdgeTX-Telemetrie:'), 'ArduPilot & Betaflight'
+  local combined = subtitle .. ' ' .. firmwares
+  local subtitles = lcd.sizeText(combined, regularFlags) <= inner and {combined} or {subtitle, firmwares}
   local repo = lcd.sizeText(repoAddress, regularFlags) <= inner and {repoAddress} or project.repo
   -- EdgeTX devices can use different pixel sizes for the same font flag.
   -- Keep the full font box on the colored bar, with padding above and below.
@@ -116,7 +117,7 @@ local function layoutFor(widget, z)
   local languageTop = header + 14
   local messageStep = math.max(20, smallHeight + 2)
   layout = {
-    width = z.w, height = z.h, header = header, choices = choices,
+    width = z.w, height = z.h, header = header, choices = choices, language = language,
     clockFont = clockFont,
     subtitles = subtitles, subtitleY = subtitleY, repo = repo, repoY = repoY,
     versionY = versionY, versionWidth = versionWidth,
@@ -171,6 +172,12 @@ local function armingWindow(z, layout)
   local step = layout.step
   return top, back, list, math.max(1, math.floor((back - step * 2 - list) / step))
 end
+local function armingElapsed(result)
+  return result and result.time and getTime() - result.time
+end
+local function armingCanPage(result, visible, elapsed)
+  return elapsed and elapsed >= 0 and elapsed < 1000 and #result.reasons > visible
+end
 local function messageBack(z, layout)
   return z.h - layout.rowHeight - 16
 end
@@ -217,21 +224,32 @@ local function handleInput(widget, z, layout, event, touch)
     local button = inButton(back, layout.rowHeight - 3)
     if state.probe then
       local result
-      if exit or button then result = state.probe.cancel() else result = state.probe.step() end
+      if exit or enter or button then result = state.probe.cancel() else result = state.probe.step() end
       if result then state.result, state.probe = result, nil end
-    elseif exit or (button and tap.x >= z.w / 2) then
-      setView(widget, 'diagnostics', 5)
-    elseif enter or button then
-      local ok, probe = pcall(module, 'arming_check', receiver, profile)
-      state.result = not ok and {title='Abfrage nicht verfügbar'} or nil
-      state.probe, state.first = ok and probe or nil, 1
-    elseif state.result and state.result.reasons then
+    else
+      local canPage = armingCanPage(state.result, visible, armingElapsed(state.result))
+      local count = canPage and 4 or 2
+      -- Keep the two primary actions first, then the optional page controls.
+      widget.focus = widget.focus <= count and widget.focus or 1
       local step = (event == EVT_VIRTUAL_NEXT or event == EVT_ROT_RIGHT) and 1
         or (event == EVT_VIRTUAL_PREV or event == EVT_ROT_LEFT) and -1 or 0
-      if inButton(back - layout.step * 2, layout.step) then
-        step = tap.x < z.w / 2 and -visible or visible
+      widget.focus = (widget.focus - 1 + step) % count + 1
+      local choice = enter and widget.focus
+      if button then choice = tap.x < z.w / 2 and 1 or 2
+      elseif canPage and inButton(back - 2 * layout.step, layout.step - 1) then
+        choice = tap.x < z.w / 2 and 3 or 4
       end
-      state.first = math.max(1, math.min(math.max(1, #state.result.reasons - visible + 1), state.first + step))
+      if exit or choice == 2 then
+        setView(widget, 'diagnostics', 5)
+      elseif choice == 1 then
+        local ok, probe = pcall(module, 'arming_check', receiver, profile)
+        state.result = not ok and {title='Abfrage nicht verfügbar'} or nil
+        state.probe, state.first, widget.focus = ok and probe or nil, 1, 1
+      elseif choice then
+        local last = #state.result.reasons - visible + 1
+        state.first = math.max(1, math.min(last, state.first + (choice == 3 and -visible or visible)))
+        widget.focus = choice
+      end
     end
     return
   end
@@ -553,12 +571,15 @@ local function refresh(widget, event, touch)
       setView(widget)
       widget.hud = nil
     end
-    if z.h >= 22 then text(z.x + 3, z.y + 2, 'APMon: grosse Zone waehlen', warn, z.w - 6) end
+    if z.h >= 22 then text(z.x + 3, z.y + 2, 'APMon: große Zone wählen', warn, z.w - 6) end
     return
   end
-  local layout = layoutFor(widget, z)
+  local layout = layoutFor(widget, z, language)
   handleInput(widget, z, layout, event, touch)
   language = languageOf(widget)
+  if layout.language ~= language or layout.choices ~= menuCount(widget) then
+    layout = layoutFor(widget, z, language)
+  end
   local left, inner = z.x + 12, z.w - 24
   local hudPage = not widget.view and widget.hud
   rect(z.x, z.y, z.w, layout.header, info)
@@ -581,7 +602,7 @@ local function refresh(widget, event, touch)
   if widget.view == 'firmware' then
     local y = layout.header + 12
     for i, line in ipairs({'Firmware wird geprüft', 'MSP_FC_VARIANT per CRSF',
-        'ArduPilot-Versionsmeldung', 'und FC-Status prüfen', 'Nur am Boden, nur lesend'}) do
+        'ArduPilot-Versionsmeldung und FC-Status prüfen', 'Nur am Boden, nur lesend'}) do
       text(left, y + (i - 1) * layout.step, line, i == 1 and info or normal, inner)
     end
     local back = z.h - layout.rowHeight - 12
@@ -595,13 +616,13 @@ local function refresh(widget, event, touch)
     local top, back, list, visible = armingWindow(z, layout)
     local height, step = layout.rowHeight - 3, layout.step
     local half = math.floor(inner / 2)
-    local function button(x, y, w, label, active)
-      rect(x, y, w, height, active and info or panel)
-      text(x + 8, y + 4, label, active and bg or info, w - 16)
+    local function button(x, y, w, label, active, h)
+      rect(x, y, w, h or height, active and info or panel)
+      text(x + 8, y + (h and 1 or 4), label, active and bg or info, w - 16)
     end
     if state.probe then
       text(left, top, 'Armsperren werden gelesen', info, inner)
-      button(left, back, inner, 'Abbrechen', false)
+      button(left, back, inner, 'Abbrechen', true)
       return
     end
     if not result then
@@ -609,17 +630,26 @@ local function refresh(widget, event, touch)
       text(left, top + step, 'Propeller abnehmen', normal, inner)
       text(left, top + 2 * step, 'CRSF-Werkzeuge schließen', normal, inner)
     else
-      local elapsed = result.time and getTime() - result.time
+      local elapsed = armingElapsed(result)
       if not elapsed then
         text(left, top, 'Status nicht verfügbar', warn, inner)
         text(left, list, result.title, normal, inner)
+        if result.found then
+          literal(left, list + step, result.found, normal, inner)
+          text(left, list + 2 * step, 'Versionen: siehe README', info, inner)
+        end
       elseif elapsed < 0 or elapsed >= 1000 then
         text(left, top, 'Momentaufnahme veraltet', warn, inner)
       else
         local count = #result.reasons
-        local age = string.format(tr('vor %ds'), math.floor(elapsed / 100))
+        local age = string.format(tr('vor %d s'), math.floor(elapsed / 100))
         local last = math.min(count, state.first + visible - 1)
-        literal(left, top, (count > 0 and state.first .. '-' .. last .. '/' .. count .. '  ' or '') .. age, info, inner)
+        local position
+        if count > visible then
+          position = string.format(tr('%d–%d von %d'), state.first, last, count)
+        elseif count == 1 then position = tr('1 Sperrgrund')
+        elseif count > 1 then position = string.format(tr('%d Sperrgründe'), count) end
+        literal(left, top, position and position .. ' · ' .. age or age, info, inner)
         if count == 0 then text(left, list, 'FC meldet keine Armsperre', normal, inner) end
         for i = state.first, last do
           local reason = result.reasons[i]
@@ -628,14 +658,14 @@ local function refresh(widget, event, touch)
           literal(left, list + (i - state.first) * step, label, normal, inner)
         end
         if count > visible then
-          text(left, back - 2 * step, '< Vorige', info, half)
-          text(left + half, back - 2 * step, 'Weitere >', info, half)
+          button(left, back - 2 * step, half - 2, '< Vorige', widget.focus == 3, step - 1)
+          button(left + half + 2, back - 2 * step, inner - half - 2, 'Weitere >', widget.focus == 4, step - 1)
         end
       end
       text(left, back - step, 'Keine Flugfreigabe', info, inner)
     end
-    button(left, back, half - 2, result and 'Erneut abfragen' or 'Abfrage starten', true)
-    button(left + half + 2, back, inner - half - 2, 'Zurück', false)
+    button(left, back, half - 2, result and 'Erneut abfragen' or 'Abfrage starten', widget.focus == 1)
+    button(left + half + 2, back, inner - half - 2, 'Zurück', widget.focus == 2)
     return
   end
   local clockRight = z.w
@@ -678,11 +708,11 @@ local function refresh(widget, event, touch)
     local x, w, h = left + side + 8, inner - 2 * side - 16, readouts - top - 8
     rect(x, top, w, h, panel)
     local rowHeight = math.floor(h / 3)
-     local average = m:cellAverage()
-     local readings = {
+    local average = m:cellAverage()
+    local readings = {
       m:format('voltage'), m:format('current'), m:format('lq'),
       hudReadings and hudReadings.gpsFix(m, tr) or '--', m:format('satellites'),
-       average or (not m.betaflight and (hudReadings and hudReadings.ekf(receiver) or '--') or nil),
+      average or (not m.betaflight and (hudReadings and hudReadings.ekf(receiver) or '--') or nil),
     }
     local function fits(font)
       for _, value in ipairs(readings) do
@@ -700,14 +730,18 @@ local function refresh(widget, event, touch)
       text(col, y, key, info, side)
       literal(col, y + layout.step, value, normal, side, valueFont)
     end
-     reading(left, 1, m:batteryLabel(), readings[1])
+    reading(left, 1, m:batteryLabel(), readings[1])
     reading(left, 2, 'Strom', readings[2])
-    reading(left, 3, 'LQ', readings[3])
     local right = x + w + 8
     reading(right, 1, 'GPS Fix', readings[4])
     reading(right, 2, 'Satelliten', readings[5])
-     if not m.betaflight then reading(right, 3, 'EKF', readings[6]) end
-     if average then reading(right, 3, 'Zell-MW', average) end
+    if m.betaflight then
+      if average then reading(left, 3, 'Zell-MW', average) end
+      reading(right, 3, 'LQ', readings[3])
+    else
+      reading(left, 3, 'LQ', readings[3])
+      reading(right, 3, 'EKF', readings[6])
+    end
     local roll, pitch, frozen
     if hudReadings then
       if drawHUD then roll, pitch, frozen = hudReadings.horizon(m)
@@ -875,12 +909,17 @@ local function refresh(widget, event, touch)
       local link = data.link
       local linkValue = link and (link.state == 'valid' and m:formatSensor(link) or tr(state[link.state])) or '--'
       local counts = m.api and string.format(tr('%d/%d gültig'), data.valid, data.total) or tr(state.noapi)
-      local issue = data.issue
+      local issue, optional = data.issue, data.optional
+      local noFC = m.api and not data.hasFC
+      local function sensorState(entry) return tr(state[entry.state]) end
+      local sensorNote = noFC and tr('FC-Sensorwerte fehlen')
+        or issue and (issue.name .. ': ' .. sensorState(issue))
+        or optional and string.format(tr('Optional: %s (%s)'), optional.name, sensorState(optional))
       local age = data.fcAge and string.format(tr('vor %ds'), data.fcAge) or ''
       local message, messageAge = data.message, data.messageAge
       local rows = {
         { 'RC-Link', linkValue, link and link.name, link and link.state ~= 'valid' },
-        { 'EdgeTX-Sensoren', counts, issue and (issue.name .. ': ' .. tr(state[issue.state])), not m.api or issue },
+        { 'EdgeTX-Sensoren', counts, sensorNote, not m.api or noFC or issue ~= nil },
       }
       if m.betaflight then
         rows[3] = {'FC-Status und -Text', tr('Nur mit ArduPilot')}
@@ -926,8 +965,9 @@ local function refresh(widget, event, touch)
         rect(left, y, inner, height - 3, panel)
         literal(left + 8, y + 4, entry.name, normal, nameWidth - 16)
         literal(left + nameWidth, y + 4, m:formatSensor(entry), normal, valueWidth - 8)
-        rightText(left + inner - 8, y + 4, tr(state[entry.state]), entry.state == 'valid' and info or warn,
-          inner - nameWidth - valueWidth - 8, regularFont)
+        local color = entry.state == 'valid' and info
+          or entry.state == 'missing' and diagnostics.isOptional(entry) and normal or warn
+        rightText(left + inner - 8, y + 4, tr(state[entry.state]), color, inner - nameWidth - valueWidth - 8, regularFont)
       end
       if first > 1 then button(left, back - height, half - 2, 'Vorige') end
       if first < last then button(left + half + 2, back - height, inner - half - 2, 'Weitere') end
@@ -1010,7 +1050,7 @@ local function refresh(widget, event, touch)
   if widget.view then
     if widget.view == 'menu' then
       for i, line in ipairs(layout.subtitles) do
-        text(left, layout.subtitleY + (i - 1) * layout.step, line, normal, inner)
+        literal(left, layout.subtitleY + (i - 1) * layout.step, line, normal, inner)
       end
       for i, line in ipairs(layout.repo) do
         text(left, layout.repoY + (i - 1) * layout.step, line, info, inner)

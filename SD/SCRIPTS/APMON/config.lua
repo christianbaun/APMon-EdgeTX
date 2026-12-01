@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/config.lua
 -- Purpose: Define sensor names, units, conversion factors and value validation limits.
--- Project version: 1.5.0
+-- Project version: 1.5.1
 -- Updated: 2026-11-26
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)

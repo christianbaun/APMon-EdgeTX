@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/mono_tools.lua
 -- Purpose: Draw the optional SW diagnostic screens on demand.
--- Project version: 1.5.0
+-- Project version: 1.5.1
 -- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI (code, tests and documentation)
@@ -28,7 +28,7 @@ return function(_, width, sensorIndex, text)
   field(2, right, 19, 'Sensoren', monitor.api and string.format(monoText('%d/%d gültig'), data.valid, data.total)
     or monoText(state.noapi))
   if monitor.betaflight then
-    text(26, tr('FC-Status/Text: Nur AP'))
+    text(26, tr(monitor.api and not data.hasFC and 'FC-Sensorwerte fehlen' or 'FC-Status/Text: Nur AP'))
     ui.option(width, 33, tr('Sensoren'), sensorIndex == 1)
     ui.option(width, 41, tr('Bericht speichern'), sensorIndex == 2)
     ui.option(width, 49, tr('Einrichtungscheck'), sensorIndex == 3)

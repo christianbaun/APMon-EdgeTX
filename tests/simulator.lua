@@ -56,7 +56,7 @@ lcd = {
     if not color and flags & RIGHT ~= 0 then x = x - width end
     assert(x >= 0 and y >= 0 and x + width <= LCD_W and y + height <= LCD_H,
       'text outside display: ' .. value)
-    draws[value] = {x=x, y=y, flags=flags, h=height}
+    draws[value] = {x=x, y=y, flags=flags, h=height, color=ink}
     op('text', x, y, width, height, color and ink or flags & INVERS ~= 0 and 0 or 0xFFFFFF,
       not color and flags & INVERS ~= 0 and 1 or 0, value)
   end,
@@ -172,6 +172,7 @@ end
 local function openMenu()
   render(enter)
   expect('APMon')
+  if color then expect('EdgeTX telemetry: ArduPilot & Betaflight', 'EdgeTX-Telemetrie: ArduPilot & Betaflight') end
 end
 local function choose(n, en, german)
   if color and has(en, german) then tap(en, german)
@@ -439,7 +440,18 @@ if not color then render(prev) end
 openMenu()
 choose(4, 'Telemetry diagnostics', 'Telemetrie-Diagnose')
 assert(not has('Unavailable', 'Nicht verfügbar'))
-if color then expect('Only with ArduPilot', 'Nur mit ArduPilot')
+if color then
+  expect('Only with ArduPilot', 'Nur mit ArduPilot')
+  local warning = lcd.RGB(255, 192, 70)
+  local optional = assert(has('Optional: Alt (Not found)', 'Optional: Alt (Nicht gefunden)'))
+  assert(optional.color ~= warning)
+  local roll = data.Roll
+  data.Roll = nil
+  tick(20)
+  assert(assert(has('Roll: Not found', 'Roll: Nicht gefunden')).color == warning)
+  assert(not has('Optional: Alt (Not found)', 'Optional: Alt (Nicht gefunden)'))
+  data.Roll = roll
+  tick(20)
 else
   expect('FC status/text: AP only', 'FC-Status/Text: Nur AP')
   assert(not has('FC status', 'FC-Status') and not has('FC text', 'FC-Text'))
@@ -467,7 +479,13 @@ render(nextEvent); render(nextEvent)
 expect('Unavailable', 'Nicht verfügbar')
 expect('Only with ArduPilot', 'Nur mit ArduPilot')
 frame('ArduPilot-specific status is unavailable', 'ArduPilot-spezifischer Status ist nicht verfügbar')
-render(exit); render(exit); render(exit)
+render(exit)
+local noFC = assert(has('No FC sensor readings', 'FC-Sensorwerte fehlen'))
+if color then
+  assert(noFC.color == lcd.RGB(255, 192, 70))
+  assert(not has('Optional: Alt (Not found)', 'Optional: Alt (Nicht gefunden)'))
+end
+render(exit); render(exit)
 data.RxBt = {15.2}
 tick(20)
 openMenu()
@@ -537,6 +555,9 @@ if not color then render(nextEvent) end
 expect('HUD')
 expect('Cell avg', 'Zell-MW')
 expect(color and '3.80 V' or '3.80V')
+local cellLabel, linkLabel = has('Cell avg', 'Zell-MW'), assert(has('LQ'))
+assert(cellLabel.x < LCD_W / 2 and linkLabel.x >= LCD_W / 2,
+  'Betaflight HUD must keep cell average on the left and link quality on the right')
 frame('Mean cell voltage in the HUD', 'Zellmittel im HUD')
 local queries = 0
 crossfireTelemetryPush = function(command, payload)
@@ -555,7 +576,12 @@ local function detect(current)
   end
   expect('Checking firmware', 'Firmware wird geprüft')
   expect('MSP_FC_VARIANT over CRSF', 'MSP_FC_VARIANT per CRSF')
-  expect('ArduPilot version message', 'ArduPilot-Versionsmeldung')
+  if color then
+    expect('ArduPilot version message and FC status', 'ArduPilot-Versionsmeldung und FC-Status prüfen')
+  else
+    expect('ArduPilot version message', 'ArduPilot-Versionsmeldung')
+    expect('and FC status', 'und FC-Status prüfen')
+  end
 end
 openMenu()
 choose(7, 'Flight Controller', 'Flugcontroller')
@@ -640,11 +666,11 @@ local function reply(command, ...)
   for _, b in ipairs(bytes) do p[#p + 1] = b end
   tick(20, {command=0x7B,payload=p})
 end
-local function status(lowByte)
+local function status(lowByte, b, c, d)
   reply(2, 66, 84, 70, 76)
   reply(1, 0, 1, 46)
-  reply(3, 4, 5, 0)
-  reply(101, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 26,lowByte,0,0,0,0,0,0)
+  reply(3, 4, 5, 3)
+  reply(101, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 26,lowByte,b or 0,c or 0,d or 0,0,0,0)
 end
 openArming()
 assert(armQueries == 0)
@@ -652,6 +678,7 @@ if color then tap('Start query', 'Abfrage starten'); tick(20) else startArming()
 status(132)
 assert(armQueries == 4)
 if color then
+  expect('2 arming blocks · 0 s ago', '2 Sperrgründe · vor 0 s')
   expect('RXLOSS - RC signal missing', 'RXLOSS - RC-Signal fehlt')
   expect('THROTTLE - Throttle not low', 'THROTTLE - Gas nicht unten')
 else
@@ -668,6 +695,8 @@ expect('Snapshot stale', 'Momentaufnahme veraltet')
 assert(not has('FC reports no blocks', 'FC meldet keine Armsperre') and armQueries == 4)
 startArming()
 status(128)
+expect(color and '1 arming block · 0 s ago' or '1 arming block  0 s ago',
+  color and '1 Sperrgrund · vor 0 s' or '1 Sperrgrund  vor 0 s')
 if not color then
   expect('THROTTLE')
   assert(not has('Wheel: browse  ENT: Update', 'Rad: blättern  ENT: Update'))
@@ -678,6 +707,7 @@ if not color then
 end
 startArming()
 status(0)
+expect('0 s ago', 'vor 0 s')
 expect('FC reports no blocks', 'FC meldet keine Armsperre')
 expect('Not flight clearance', 'Keine Flugfreigabe')
 startArming()
@@ -699,4 +729,34 @@ if color then app.background(widget) else app.background() end
 tick(20)
 expect('Cancelled', 'Abgebrochen')
 assert(armQueries == 13, 'leaving the foreground must not send MSP')
+armQueries = 0
+startArming()
+reply(2, 66, 84, 70, 76)
+reply(1, 0, 1, 49)
+expect('Status unavailable', 'Status nicht verfügbar')
+expect('Unsupported firmware', 'Firmware nicht unterstützt')
+expect('MSP API: 1.49')
+expect('Versions: see README', 'Versionen: siehe README')
+if color then
+  render(nextEvent)
+  render(enter)
+  expect('Telemetry diagnostics', 'Telemetrie-Diagnose')
+  assert(armQueries == 2, 'selecting Back must not start another query')
+  openArming()
+  armQueries = 0
+  startArming()
+  status(255, 255, 255, 3)
+  expect('NOGYRO - Gyro not detected', 'NOGYRO - Kein Gyro erkannt')
+  local range
+  for label in pairs(draws) do
+    if string.match(label, localize('^1–%d+ of 26 · 0 s ago$', '^1–%d+ von 26 · vor 0 s$')) then range = true end
+  end
+  assert(range, 'the reason range is needed when the list spans multiple pages')
+  render(prev)
+  render(enter)
+  assert(not has('NOGYRO - Gyro not detected', 'NOGYRO - Kein Gyro erkannt'))
+  tap('< Previous', '< Vorige')
+  expect('NOGYRO - Gyro not detected', 'NOGYRO - Kein Gyro erkannt')
+  assert(armQueries == 4, 'browsing reasons must not start another query')
+end
 hostIO.write('done\t', count, '\n')

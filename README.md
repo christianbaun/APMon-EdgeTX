@@ -13,9 +13,9 @@ MAVLink mode. The **Betaflight** profile uses standard CRSF sensors exposed
 by EdgeTX. APMon runs from the radio's SD card and does not need a laptop
 or a flight-controller script during use.
 
-Current project version: **1.5.0**, recorded in [VERSION](VERSION).
-**Flight Controller → Detect Firmware** can identify a supported FC and save
-the matching profile. See the [v1.5.0 notes](releases/v1.5.0.md).
+Current project version: **1.5.1**, recorded in [VERSION](VERSION).
+This update expands Betaflight arming diagnostics and improves the HUD and
+diagnostic screens. See the [v1.5.1 notes](releases/v1.5.1.md).
 
 The GUI supports **English and German**, with English as the default.
 
@@ -219,7 +219,7 @@ versions require separate testing.
 | Radio (display type, resolution) | Documented hardware checks |
 | --- | --- |
 | GX15 (color, 480 × 320) | ArduPilot and Betaflight: setup check in APMon 1.2.0. Betaflight CRSF bench test in 1.1.0. |
-| TX15 (color, 480 × 320) | ArduPilot: setup check in APMon 1.2.0. Betaflight CRSF: bench test in 1.4.1. |
+| TX15 (color, 480 × 320) | ArduPilot: setup check in APMon 1.2.0. Betaflight 4.5.3 over CRSF: firmware detection, arming blocks and HUD in APMon 1.5.0. |
 | TX16S MK3 (color, 800 × 480) | ArduPilot: setup check in APMon 1.2.0. |
 | GX12 (monochrome, 128 × 64) | ArduPilot: setup check in APMon 1.2.0. Betaflight CRSF: bench test in 1.4.1. |
 | RadioMaster Zorro (monochrome, 128 × 64) | ArduPilot: setup check in APMon 1.0.0. |
@@ -278,13 +278,14 @@ covers the firmware build, FC UART, receiver settings and sensor discovery.
   fix. A valid `Alt` still takes priority. `GAlt` is not automatically height
   above Home. [GX12 flight page without a confirmed fix, in German](images/screenshots/apmon-sw-gx12-flight-betaflight-no-gps-fix-de-v1.3.1-2026-11-27-160154.png).
 - **Diagnostics:** open the [setup check](#telemetry-setup-check) for a
-  next step. FC messages, confirmed armed state, the armed summary and EKF
-  history are unavailable in this profile, by design. On SW, diagnostics
+  next step. A missing optional source such as `Alt` does not mean FC
+  telemetry is missing. FC messages, confirmed armed state, the armed summary
+  and EKF history are unavailable in this profile, by design. On SW, diagnostics
   group FC status and text under **Only with ArduPilot**.
 
-| TX15 COLOR: dashboard | GX15 COLOR: attitude HUD |
+| TX15 COLOR: dashboard | TX15 COLOR: attitude HUD |
 | --- | --- |
-| ![APMon 1.3.1 Betaflight dashboard on the TX15 with GPS WAIT, battery readings and link quality](images/screenshots/apmon-color-tx15-overview-betaflight-gps-wait-en-v1.3.1-2026-11-27-160602.png) | ![APMon Betaflight HUD on the GX15 with an artificial horizon, roll, pitch and battery readings](images/screenshots/apmon-color-gx15-hud-level-en-v1.1.0-2026-11-26-214039.png) |
+| ![APMon 1.5.0 Betaflight dashboard on the TX15 with GPS WAIT, battery readings and link quality](images/screenshots/apmon-color-tx15-overview-betaflight-gps-wait-cell-average-en-v1.5.0-2026-12-01-142911.png) | ![APMon 1.5.0 Betaflight HUD on the TX15 with battery readings on the left and GPS and link quality on the right](images/screenshots/apmon-color-tx15-hud-betaflight-cell-average-en-v1.5.0-2026-12-01-125552.png) |
 
 On the GX12: [Overview](images/screenshots/apmon-sw-gx12-overview-en-v1.1.0-2026-11-26-213457.png),
 [Flight](images/screenshots/apmon-sw-gx12-flight-en-v1.1.0-2026-11-26-213458.png)
@@ -294,12 +295,16 @@ and [HUD](images/screenshots/apmon-sw-gx12-hud-level-en-v1.1.0-2026-11-26-213500
 
 On the bench with propellers removed, close other raw CRSF tools and open
 **Menu → Telemetry diagnostics → Arming blocks → Start query**. This read-only
-snapshot uses `MSP_STATUS` over ELRS/CRSF after verifying Betaflight 4.5.0
-and MSP API 1.46. No other firmware versions are decoded. Use the wheel to
+snapshot uses `MSP_STATUS` over ELRS/CRSF. The decoder accepts Betaflight
+4.5.0–4.5.5 (MSP API 1.46), 2025.12.1–2025.12.5 (1.47) and
+2026.6.1–2026.6.2 (1.48). Other versions are not decoded. Use the wheel to
 browse the reasons or the paging buttons on COLOR. Snapshots go stale after
 10 seconds and are neither saved nor exported. **FC reports no blocks** is
 not flight clearance. No usable response means **Status unavailable**.
-The decoder is simulator-tested. GX12 and TX15 bench validation is pending.
+On the TX15 with Betaflight 4.5.3 over CRSF, the bench test showed
+[an `ANGLE` block](images/screenshots/apmon-color-tx15-arming-blocks-betaflight-angle-en-v1.5.0-2026-12-01-125456.png)
+and a separate snapshot with no blocks reported. The GX12 arming check is
+not yet bench-tested.
 
 ### Betaflight battery voltage
 
@@ -424,6 +429,7 @@ firmware, or gives conflicting evidence, APMon keeps the previous setting.
 An ArduPilot MAVLink setup may not forward a version message during the
 short check. In that case, select the profile manually. Normal monitoring
 remains passive. Detection does not write any FC settings.
+[TX15 example: Betaflight detected and profile saved](images/screenshots/apmon-color-tx15-fc-profile-betaflight-detected-en-v1.5.0-2026-12-01-124227.png).
 
 ### Automated deployment on Linux
 

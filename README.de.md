@@ -13,9 +13,9 @@ ExpressLRS im MAVLink-Modus. Das **Betaflight-Profil** liest die normalen
 CRSF-Sensoren, die EdgeTX bereitstellt. APMon läuft von der SD-Karte und
 benötigt zur Laufzeit weder einen Laptop noch ein Skript im Flight Controller.
 
-Der aktuelle Projektstand ist **Version 1.5.0**, siehe [VERSION](VERSION).
-**Flugcontroller → Firmware erkennen** kann einen unterstützten FC erkennen
-und das passende Profil speichern. Siehe [Versionsnotizen zu v1.5.0](releases/v1.5.0.md).
+Der aktuelle Projektstand ist **Version 1.5.1**, siehe [VERSION](VERSION).
+Das Update erweitert die Betaflight-Armsperrenabfrage und verbessert HUD und
+Diagnoseanzeigen. Siehe [Versionsnotizen zu v1.5.1](releases/v1.5.1.md).
 
 Die GUI unterstützt **Englisch und Deutsch**. Englisch ist die Standardsprache.
 
@@ -221,7 +221,7 @@ separat geprüft werden.
 | Sender (Displaytyp, Auflösung) | Dokumentierte Hardwaretests |
 | --- | --- |
 | GX15 (Farbe, 480 × 320) | ArduPilot und Betaflight: Einrichtungscheck mit APMon 1.2.0. Betaflight-CRSF-Bodentest mit 1.1.0. |
-| TX15 (Farbe, 480 × 320) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight-CRSF: Bodentest mit 1.4.1. |
+| TX15 (Farbe, 480 × 320) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight 4.5.3 über CRSF: Firmware-Erkennung, Armsperren und HUD mit APMon 1.5.0. |
 | TX16S MK3 (Farbe, 800 × 480) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. |
 | GX12 (S/W, 128 × 64) | ArduPilot: Einrichtungscheck mit APMon 1.2.0. Betaflight-CRSF: Bodentest mit 1.4.1. |
 | RadioMaster Zorro (S/W, 128 × 64) | ArduPilot: Einrichtungscheck mit APMon 1.0.0. |
@@ -281,13 +281,14 @@ beschreibt Firmware-Build, FC-UART, Empfängereinstellungen und Sensorsuche.
   `GAlt` bedeutet nicht automatisch Höhe über Home.
   [GX12-Flugwerte ohne bestätigten Fix](images/screenshots/apmon-sw-gx12-flight-betaflight-no-gps-fix-de-v1.3.1-2026-11-27-160154.png).
 - **Diagnose:** Der [Einrichtungscheck](#einrichtungscheck-für-telemetriequellen)
-  schlägt einen nächsten Schritt vor. FC-Meldungen, bestätigter Armed-Status,
-  Armed-Bilanz und EKF-Verlauf sind in diesem Profil nicht verfügbar. Auf SW
+  schlägt einen nächsten Schritt vor. Fehlt nur eine optionale Quelle wie `Alt`,
+  bedeutet das keinen Ausfall der FC-Telemetrie. FC-Meldungen, bestätigter
+  Armed-Status, Armed-Bilanz und EKF-Verlauf sind in diesem Profil nicht verfügbar. Auf SW
   fasst die Diagnose FC-Status und -Text unter **Nur mit ArduPilot** zusammen.
 
-| TX15 COLOR: Übersicht | GX15 COLOR: Lage-HUD |
+| TX15 COLOR: Übersicht | TX15 COLOR: Lage-HUD |
 | --- | --- |
-| ![APMon 1.3.1 mit Betaflight auf der TX15: GPS WAIT, Akkudaten und Linkqualität](images/screenshots/apmon-color-tx15-overview-betaflight-gps-wait-de-v1.3.1-2026-11-27-160635.png) | ![Betaflight-HUD auf der GX15 mit künstlichem Horizont, Roll, Nick und Akkudaten](images/screenshots/apmon-color-gx15-hud-level-en-v1.1.0-2026-11-26-214039.png) |
+| ![APMon 1.5.0 mit Betaflight auf der TX15: GPS WAIT, Akkudaten und Linkqualität](images/screenshots/apmon-color-tx15-overview-betaflight-gps-wait-cell-average-de-v1.5.0-2026-12-01-125545.png) | ![APMon 1.5.0 Betaflight-HUD auf der TX15 mit Akkuwerten links sowie GPS und Linkqualität rechts](images/screenshots/apmon-color-tx15-hud-betaflight-cell-average-de-v1.5.0-2026-12-01-125542.png) |
 
 Auf der GX12: [Übersicht](images/screenshots/apmon-sw-gx12-overview-de-v1.1.0-2026-11-26-210700.png),
 [Flugwerte](images/screenshots/apmon-sw-gx12-flight-de-v1.1.0-2026-11-26-210702.png)
@@ -297,13 +298,17 @@ und [HUD](images/screenshots/apmon-sw-gx12-hud-level-de-v1.1.0-2026-11-26-210704
 
 Am Boden mit abgenommenen Propellern andere Raw-CRSF-Werkzeuge schließen
 und **Menü → Telemetrie-Diagnose → Armsperren → Abfrage starten** wählen.
-APMon liest einmal `MSP_STATUS` über ELRS/CRSF, nachdem Betaflight 4.5.0
-und MSP-API 1.46 bestätigt wurden. Andere Firmwareversionen werden nicht
+APMon liest einmal `MSP_STATUS` über ELRS/CRSF. Der Decoder unterstützt
+Betaflight 4.5.0–4.5.5 (MSP-API 1.46), 2025.12.1–2025.12.5 (1.47) und
+2026.6.1–2026.6.2 (1.48). Andere Firmwareversionen werden nicht
 ausgewertet. Mit dem Drehgeber oder auf COLOR per Touch durch die Gründe
 blättern. Nach 10 Sekunden ist die Momentaufnahme veraltet. Sie wird weder
 gespeichert noch exportiert. **FC meldet keine Armsperre** ist keine
 Flugfreigabe. Ohne verwertbare Antwort bleibt der **Status nicht verfügbar**.
-Der Decoder ist im Simulator getestet. Bodentests auf GX12 und TX15 stehen aus.
+Der Bodentest auf der TX15 mit Betaflight 4.5.3 über CRSF zeigte
+[die Sperre `ANGLE`](images/screenshots/apmon-color-tx15-arming-blocks-betaflight-angle-de-v1.5.0-2026-12-01-125530.png)
+und bei einer weiteren Abfrage keine gemeldete Sperre. Der Bodentest der
+Armsperrenabfrage auf der GX12 steht noch aus.
 
 ### Betaflight-Akkuspannung
 
@@ -440,6 +445,7 @@ Daten bleibt die bisherige Auswahl erhalten. Falls ein ArduPilot-Aufbau
 über MAVLink während der kurzen Abfrage keine Versionsmeldung weiterleitet,
 das Profil manuell wählen. Die normale Überwachung bleibt passiv. APMon
 ändert keine FC-Einstellungen.
+[TX15-Beispiel: Betaflight erkannt und Profil gespeichert](images/screenshots/apmon-color-tx15-fc-profile-betaflight-detected-de-v1.5.0-2026-12-01-143334.png).
 
 ### Automatisches Deployment unter Linux
 

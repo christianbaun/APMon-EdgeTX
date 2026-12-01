@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: tests/check.lua
 -- Purpose: Test sensor handling, passthrough decoding and both UIs with simulated EdgeTX APIs.
--- Project version: 1.5.0
+-- Project version: 1.5.1
 -- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -94,6 +94,18 @@ local function drawOf(text, y)
   for _, draw in ipairs(draws) do
     if draw.text == text and (y == nil or y == draw.y) then return draw end
   end
+end
+local function assertGermanGlyph(before, after, y, ink)
+  local prefix = assert(drawOf(before, y), before)
+  local x = prefix.x + prefix.w
+  if after then assert(assert(drawOf(after, y), after).x == x + 5) end
+  local left, right
+  for _, r in ipairs(rectangles) do
+    if r.y == y and r.w == 1 and r.h == 1 and r.flags == ink then
+      if r.x == x then left = true elseif r.x == x + 3 then right = true end
+    end
+  end
+  assert(left and right, before .. ' must be followed by an umlaut with both dots')
 end
 local function assertPage(title, counter)
   assert(calls[1] == 'APMon ' .. title and calls[2] == counter, 'Expected page: ' .. title)
@@ -281,10 +293,9 @@ reloaded.run(EVT_ROT_LEFT)
 getGeneralSettings = function() return { language = 'EN' } end
 local nonGermanRadio = loadScript('/SCRIPTS/TELEMETRY/APMon.lua')()
 nonGermanRadio.run(0)
-local umlautBase = assert(drawOf('Ubersicht', 2))
-assert(calls[3] == '1/3' and drawOf('ENT: Menue'))
-assert(rectangles[2].flags == ERASE and rectangles[2].x == umlautBase.x and rectangles[2].y == 0)
-assert(rectangles[3].flags == ERASE and rectangles[3].x == umlautBase.x + 3 and rectangles[3].y == 0)
+assert(drawOf('1/3', 2) and not drawOf('ENT: Menue'))
+assertGermanGlyph('APMon ', 'bersicht', 2, ERASE)
+assertGermanGlyph('ENT: Men', nil, 57, FORCE)
 getGeneralSettings = nil
 writeFailure = true
 reloaded.run(EVT_VIRTUAL_ENTER); reloaded.run(EVT_VIRTUAL_ENTER); reloaded.run(EVT_ROT_LEFT)
@@ -468,7 +479,8 @@ local function assertColorHeader(x, y, width)
 end
 local function assertColorMenu(language, messages)
   local header, logo = assertColorHeader()
-  local subtitle = assert(drawOf('ArduPilot Telemetry Monitor for EdgeTX radios'))
+  local subtitle = assert(drawOf(string.find(language, 'Deutsch', 1, true)
+    and 'EdgeTX-Telemetrie: ArduPilot & Betaflight' or 'EdgeTX telemetry: ArduPilot & Betaflight'))
   local repo = assert(drawOf('github.com/christianbaun/APMon-EdgeTX'))
   assert(subtitle.y > header.h and subtitle.y + subtitle.h <= repo.y)
   local version = assert(drawOf('APMon ' .. versionLabel))
@@ -960,8 +972,17 @@ crossfireTelemetryPop = nil
 monoDE.run(EVT_VIRTUAL_ENTER)
 for i = 1, 3 do monoDE.run(EVT_ROT_RIGHT) end
 monoDE.run(EVT_VIRTUAL_ENTER)
-assert(drawOf('Telemetrie-Diagnose', 1) and drawOf('3/16 gueltig', 19) and drawOf('API fehlt', 27))
+assert(drawOf('Telemetrie-Diagnose', 1) and drawOf('API fehlt', 27))
+assertGermanGlyph('3/16 g', 'ltig', 19, FORCE)
 assert(drawOf('Bericht speichern', 50))
+monoDE.run(EVT_VIRTUAL_EXIT)
+for _ = 1, 3 do monoDE.run(EVT_ROT_RIGHT) end
+monoDE.run(EVT_VIRTUAL_ENTER)
+assertGermanGlyph('Enter: w', 'hlen', 55, FORCE)
+monoDE.run(EVT_ROT_LEFT)
+monoDE.run(EVT_VIRTUAL_ENTER)
+assertGermanGlyph('Firmware wird gepr', 'ft', 11, FORCE)
+assertGermanGlyph('und FC-Status pr', 'fen', 39, FORCE)
 getGeneralSettings, io = nil, sdIO
 
 local diagWidget = loadScript('/WIDGETS/APMon/main.lua')()
@@ -2016,7 +2037,7 @@ do
     local token = {}
     assert(rx.claimProbe(token, now, now + 10), 'arming probe did not release its lease')
     rx.releaseProbe(token)
-    return result.reasons
+    return result.reasons, result.found
   end
   local function checked(payload, split)
     return {variant, api, version, frame(101, payload, split)}
@@ -2025,6 +2046,36 @@ do
   assert(#reasons == 4 and reasons[1].name == 'RXLOSS' and reasons[2].name == 'THROTTLE'
     and reasons[3].name == 'CALIB' and reasons[4].bit == 31 and not reasons[4].name)
   assert(#test('valid', checked(status(0, 26, 0, 0, 0, 0)), 4) == 0)
+  for patch = 1, 5 do
+    local reply = frame(3, string.char(4,5,patch))
+    local found = test('valid', {variant, api, reply, frame(101, status(0, 26, 0,0,0,2))}, 4)
+    assert(#found == 1 and found[1].name == 'ARMSWITCH' and found[1].bit == 25)
+  end
+  local function calver(year, month, patch, suffix)
+    local s = (2000 + year) .. '.' .. month .. '.' .. patch .. (suffix or '')
+    return string.char(year, month, patch, #s) .. s
+  end
+  local api47, api48 = frame(1, string.char(0,1,47)), frame(1, string.char(0,1,48))
+  for patch = 1, 5 do
+    local payload = status(1, 29, 0,0,0,30) .. '\0'
+    local found = test('valid', {variant, api47, frame(3, calver(25,12,patch), 6), frame(101, payload, 12)}, 4)
+    assert(#found == 4 and found[1].name == 'FLIP_SWITCH' and found[2].name == 'ALT_HOLD_SW'
+      and found[3].name == 'POS_HOLD_SW' and found[4].name == 'ARM_SWITCH' and found[4].bit == 28)
+  end
+  for patch = 1, 2 do
+    local payload = status(15, 30, 0,0,0,48) .. '\0\0\0'
+    local found = test('valid', {variant, api48, frame(3, calver(26,6,patch)), frame(101, payload)}, 4)
+    assert(#found == 2 and found[1].name == 'AUTOPILOT_SW' and found[1].bit == 28
+      and found[2].name == 'ARM_SWITCH' and found[2].bit == 29)
+  end
+  local nextVersion = frame(3, calver(26,6,2))
+  test('invalid', {variant, api48, nextVersion, frame(101, status(0, 30, 0,0,0,0))}, 4)
+  test('invalid', {variant, api48, nextVersion, frame(101, status(0, 29, 0,0,0,0) .. '\0\0\0')}, 4)
+  test('invalid', {variant, api48, frame(3, calver(26,6,2) .. '\0')}, 3)
+  test('invalid', {variant, api48, frame(3, string.char(26,6,2,8) .. '2026.6.1')}, 3)
+  test('unsupported', {variant, api48, frame(3, calver(26,6,2, '-RC1'))}, 3)
+  test('unsupported', {variant, api48, frame(3, calver(26,6,3))}, 3)
+  test('unsupported', {variant, api47, nextVersion}, 3)
   test('invalid', checked(string.sub(status(1, 26, 0, 0, 0, 0), 1, 24)), 4)
   test('invalid', checked(status(0, 25, 0, 0, 0, 0)), 4)
   local incomplete = checked(status(0, 26, 0, 0, 0, 0), 12)
@@ -2038,9 +2089,13 @@ do
   local wrongAddress = checked(status(0, 26, 0, 0, 0, 0))
   wrongAddress[4][1][2] = 0xEC
   test('timeout', wrongAddress, 4)
-  test('unsupported', {frame(2, 'INAV')}, 1)
-  test('unsupported', {variant, frame(1, string.char(0,1,47))}, 2)
-  test('unsupported', {variant, api, frame(3, string.char(4,5,1))}, 3)
+  local _, found = test('unsupported', {frame(2, 'INAV')}, 1)
+  assert(found == 'MSP: INAV')
+  test('invalid', {frame(2, string.char(0,0,0,0))}, 1)
+  _, found = test('unsupported', {variant, frame(1, string.char(0,1,49))}, 2)
+  assert(found == 'MSP API: 1.49')
+  _, found = test('unsupported', {variant, api, frame(3, string.char(4,5,6))}, 3)
+  assert(found == 'Betaflight 4.5.6')
   test('timeout', {}, 1, 'queued')
   test('cancelled', {variant}, 1, 'model')
   test('cancelled', {variant}, 1, 'profile')

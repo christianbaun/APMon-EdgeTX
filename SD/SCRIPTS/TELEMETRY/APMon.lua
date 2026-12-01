@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/TELEMETRY/APMon.lua
 -- Purpose: Render the GX12/Boxer telemetry pages, menus and saved language choice.
--- Project version: 1.5.0
+-- Project version: 1.5.1
 -- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -44,7 +44,7 @@ local toolRenderer, toolError, toolPhase
 local reportSaved
 local uiBetaflight
 local radioLanguage = type(getGeneralSettings) == 'function' and getGeneralSettings().language
-local nativeUmlauts = not radioLanguage or radioLanguage == 'DE'
+local nativeUmlauts = not radioLanguage or string.upper(radioLanguage) == 'DE'
 local preference = '/SCRIPTS/APMON/mono.cfg'
 local function readPreferences()
   if not io or not io.open then return end
@@ -70,15 +70,6 @@ local function savePreferences()
   return ok and result ~= nil
 end
 local function tr(value) return i18n.text(language, value) end
-local function monoText(value)
-  value = tr(value)
-  if not nativeUmlauts then
-    value = string.gsub(value, 'ü', 'ue')
-    value = string.gsub(value, 'ä', 'ae')
-    value = string.gsub(value, 'ö', 'oe')
-  end
-  return value
-end
 local function match(event, ...)
   if not event or event == 0 then return false end
   for i = 1, select('#', ...) do
@@ -114,13 +105,71 @@ local function fit(value, width, flags)
   end
   return value, size
 end
-local function rightText(x, y, value, flags, inverse)
+-- The monochrome EdgeTX font selects its non-ASCII glyphs by radio language.
+-- Draw the missing German letters in the small font's cell (4 pixels plus
+-- spacing), without changing the translated string or the radio settings.
+local german = {['ä']='9061797', ['ö']='9069996', ['ü']='9099997',
+  ['Ä']='9069F99', ['Ö']='9699996', ['Ü']='9099996', ['ß']='698A998'}
+local germanPattern = '\195[\132\150\156\159\164\182\188]'
+local function drawMono(x, y, value, flags, inverse, right)
   local style = flags + (inverse and (INVERS or 0) or 0)
-  if RIGHT then
-    lcd.drawText(x, y, value, style + RIGHT)
-  else
-    lcd.drawText(x - textWidth(value, flags), y, value, style)
+  local first = not nativeUmlauts and flags == small and string.find(value, germanPattern)
+  if not first then
+    if right and RIGHT then lcd.drawText(x, y, value, style + RIGHT)
+    else lcd.drawText(right and x - textWidth(value, flags) or x, y, value, style) end
+    return
   end
+  local function span(a, b)
+    if a > b then return end
+    local s = string.sub(value, a, b)
+    if right then
+      local left = x - textWidth(s, flags)
+      lcd.drawText(RIGHT and x or left, y, s, style + (RIGHT or 0))
+      x = RIGHT and lcd.getLastLeftPos and lcd.getLastLeftPos() or left
+    else
+      lcd.drawText(x, y, s, style)
+      local last = lcd.getLastRightPos or lcd.getLastPos
+      x = last and last() or x + textWidth(s, flags)
+    end
+  end
+  local function glyph(at)
+    if right then x = x - 5 end
+    if inverse then lcd.drawFilledRectangle(x, y, 5, 7, FORCE or 0) end
+    local rows = german[string.sub(value, at, at + 1)]
+    local ink = inverse and (ERASE or 0) or (FORCE or 0)
+    for row = 1, 7 do
+      local bits = tonumber(string.sub(rows, row, row), 16)
+      for col = 0, 3 do
+        if math.floor(bits / 2 ^ (3 - col)) % 2 == 1 then
+          lcd.drawFilledRectangle(x + col, y + row - 1, 1, 1, ink)
+        end
+      end
+    end
+    if not right then x = x + 5 end
+  end
+  if right then
+    local offsets, n = {}, 0
+    for at in string.gmatch(value, '()' .. germanPattern) do n = n + 1; offsets[n] = at end
+    local stop = #value
+    for i = n, 1, -1 do
+      local at = offsets[i]
+      span(at + 2, stop)
+      glyph(at)
+      stop = at - 1
+    end
+    span(1, stop)
+  else
+    local start = 1
+    for at in string.gmatch(value, '()' .. germanPattern) do
+      span(start, at - 1)
+      glyph(at)
+      start = at + 2
+    end
+    span(start, #value)
+  end
+end
+local function rightText(x, y, value, flags, inverse)
+  drawMono(x, y, value, flags, inverse, true)
 end
 local function filled(x, y, w, h)
   lcd.drawFilledRectangle(x, y, w, h, FORCE or 0)
@@ -131,19 +180,8 @@ local function dataHeader(width, title, counter)
   local clock = showClock and project.clock()
   local clockRight = right - counterWidth - 4
   local titleRight = clock and clockRight - textWidth(clock, small) - 4 or right - counterWidth - 2
-  local headerStyle = small + (INVERS or 0)
   filled(0, 0, width, 9)
-  if not nativeUmlauts and string.sub(title, 1, 2) == 'Ü' then
-    -- Monochrome EdgeTX fonts follow the radio language, not APMon's.
-    -- Compose the uppercase Ü on firmware that lacks the German font.
-    lcd.drawText(2, 2, 'APMon', headerStyle)
-    local x = 2 + textWidth('APMon ', small)
-    lcd.drawText(x, 2, fit('U' .. string.sub(title, 3), titleRight - x, small), headerStyle)
-    lcd.drawFilledRectangle(x, 0, 1, 1, ERASE or 0)
-    lcd.drawFilledRectangle(x + 3, 0, 1, 1, ERASE or 0)
-  else
-    lcd.drawText(2, 2, fit(title == 'HUD' and title or 'APMon ' .. title, titleRight - 2, small), headerStyle)
-  end
+  drawMono(2, 2, fit(title == 'HUD' and title or 'APMon ' .. title, titleRight - 2, small), small, true)
   rightText(right, 2, counter, small, true)
   if clock then rightText(clockRight, 2, clock, small, true) end
 end
@@ -170,8 +208,8 @@ end
 local function field(x, right, y, label, value)
   local valueWidth = textWidth(value, small)
   if valueWidth > right - x then value, valueWidth = '--', textWidth('--', small) end
-  label = fit(monoText(label), right - x - valueWidth - 1, small)
-  if label ~= '' then lcd.drawText(x, y, label, small) end
+  label = fit(tr(label), right - x - valueWidth - 1, small)
+  if label ~= '' then drawMono(x, y, label, small) end
   rightText(right, y, value, small)
 end
 local function menuOption(width, y, label, selected)
@@ -179,14 +217,14 @@ local function menuOption(width, y, label, selected)
     filled(2, y, width - 4, 7)
     lcd.drawText(4, y, '>', small + (INVERS or 0))
   end
-  lcd.drawText(12, y, fit(label, width - 15, small), small + (selected and (INVERS or 0) or 0))
+  drawMono(12, y, fit(label, width - 15, small), small, selected)
 end
 -- The same telemetry pulse as the color logo, reduced to a 14-pixel path.
 local pulse = {0, 4, 3, 4, 5, 1, 7, 6, 9, 3, 10, 4, 13, 4}
 local function menuHeader(width, title)
   local x, y = width - 18, 1
   filled(0, 0, width, 9)
-  lcd.drawText(2, y, fit(title, x - 4, small), small + (INVERS or 0))
+  drawMono(2, y, fit(title, x - 4, small), small, true)
   for i = 1, #pulse - 2, 2 do
     lcd.drawLine(x + pulse[i], y + pulse[i + 1], x + pulse[i + 2], y + pulse[i + 3], SOLID or 255, ERASE or 0)
   end
@@ -218,7 +256,7 @@ local function saveReport(includeText)
   return ok and saved == true
 end
 local function loadHud(draw)
-  return module('mono_hud', monitor, receiver, dataHeader, field, monoText, rightText, small,
+  return module('mono_hud', monitor, receiver, dataHeader, field, tr, rightText, small,
     draw, module('hud_readings'))
 end
 local function loadTools(isDiagnostics)
@@ -234,7 +272,7 @@ local function loadTools(isDiagnostics)
   if view == 'setup' then
     local check = module('setup_check', module)
     return module('mono_setup', {check = check, config = config, monitor = monitor, receiver = receiver,
-      tr = tr, monoText = monoText, english = i18n.language(language).code == 'en',
+      tr = tr, monoText = tr, english = i18n.language(language).code == 'en',
       header = menuHeader, field = field, rightText = rightText, small = small, fit = fit, textWidth = textWidth})
   end
   local rows, notes
@@ -242,7 +280,7 @@ local function loadTools(isDiagnostics)
   return module(view == 'sensors' and 'mono_sensors' or isDiagnostics and 'mono_tools' or view == 'gps' and 'mono_gps'
     or view == 'messageDetail' and 'mono_message'
     or view == 'report' and 'mono_report' or 'mono_summary', {
-    tr = tr, monoText = monoText, header = menuHeader, field = field,
+    tr = tr, monoText = tr, header = menuHeader, field = field, drawText = drawMono,
     rightText = rightText, small = small, option = menuOption, fit = fit, textWidth = textWidth,
     monitor = monitor, receiver = receiver, tracker = tracker,
     rows = rows, notes = notes, message = messageDetail,
@@ -427,7 +465,7 @@ local function run(event)
   local width = LCD_W or 128
   lcd.clear()
   local function text(y, value, inverse)
-    lcd.drawText(0, y, fit(value, width, small), small + (inverse and (INVERS or 0) or 0))
+    drawMono(0, y, fit(value, width, small), small, inverse)
   end
   local diagnosticsPage = view == 'diagnostics' or view == 'sensors'
   local summaryPage = view == 'summary' or view == 'summaryDetail'
@@ -459,7 +497,7 @@ local function run(event)
           or view == 'messageDetail' and 'FC-Meldungen' or 'Letzte Armed-Phase'))
       end
       text(11, tr(toolError))
-      text(57, monoText(hudPage and 'Rad: Seite' or (view == 'report' or view == 'sensors' or view == 'setup') and 'RTN: Diagnose'
+      text(57, tr(hudPage and 'Rad: Seite' or (view == 'report' or view == 'sensors' or view == 'setup') and 'RTN: Diagnose'
         or view == 'messageDetail' and 'RTN: Liste' or 'RTN: Menü'))
     end
     if view ~= 'report' or reportSaved == nil then return 0 end
@@ -473,15 +511,19 @@ local function run(event)
       text(57, tr('RTN: Abbruch'))
     elseif not result then
       text(12, tr('Nur am Boden, nur lesend'))
-      text(22, monoText('Propeller abnehmen'))
+      text(22, tr('Propeller abnehmen'))
       text(32, tr('CRSF-Werkzeuge schließen'))
       text(57, tr('ENT: Abfrage starten'))
     else
       local hint, continuation = tr('ENT: Erneut abfragen'), nil
       local elapsed = result.time and getTime() - result.time
       if not elapsed then
-        text(12, monoText('Status nicht verfügbar'))
-        text(22, monoText(result.title))
+        text(12, tr('Status nicht verfügbar'))
+        text(22, tr(result.title))
+        if result.found then
+          text(30, result.found)
+          text(38, tr('Versionen: siehe README'))
+        end
       elseif elapsed < 0 or elapsed >= 1000 then
         text(12, tr('Momentaufnahme veraltet'))
       else
@@ -492,14 +534,16 @@ local function run(event)
           if textWidth(full, small) <= width then hint = full
           else hint, continuation = label, detail end
         elseif count > 1 then
-          hint = monoText('Rad: blättern') .. '  ' .. tr('ENT: Update')
+          hint = tr('Rad: blättern') .. '  ' .. tr('ENT: Update')
         end
-        text(12, (count > 0 and arming.index .. '/' .. count .. '  ' or '')
-          .. string.format(tr('vor %ds'), math.floor(elapsed / 100)))
+        local position = count == 1 and tr('1 Sperrgrund')
+          or count > 1 and arming.index .. '/' .. count or nil
+        local age = string.format(tr('vor %d s'), math.floor(elapsed / 100))
+        text(12, position and position .. '  ' .. age or age)
         local reason = result.reasons[arming.index]
         if reason then
           text(22, reason.name or tr('Unbekanntes Bit:') .. ' ' .. reason.bit)
-          if reason.detail then text(32, monoText(reason.detail)) end
+          if reason.detail then text(32, tr(reason.detail)) end
         else text(22, tr('FC meldet keine Armsperre')) end
       end
       text(continuation and 43 or 46, tr('Keine Flugfreigabe'))
@@ -525,7 +569,7 @@ local function run(event)
     local average = monitor:cellAverage(batteryDraft.kind, batteryDraft.cells)
     if average then field(0, width - 2, 18, 'Zell-MW (Vorschau)', average) end
     for i = 1, batterySetup.count do
-      local label = batterySetup.label(batteryDraft, i, monoText, true, monitor)
+      local label = batterySetup.label(batteryDraft, i, tr, true, monitor)
       if i == 2 and batteryDraft.editing then label = '< ' .. label .. ' >' end
       menuOption(width, 25 + (i - 1) * 7, label, sensorIndex == i)
     end
@@ -541,18 +585,18 @@ local function run(event)
     menuOption(width, 20, 'ArduPilot' .. (monitor.betaflight and '' or ' *'), sensorIndex == 2)
     menuOption(width, 29, 'Betaflight' .. (monitor.betaflight and ' *' or ''), sensorIndex == 3)
     if firmwareResult then
-      text(39, monoText(firmwareResult.title) .. (firmwareResult.suffix and ' ' .. firmwareResult.suffix or ''))
-      text(47, monoText(firmwareResult.detail))
+      text(39, tr(firmwareResult.title) .. (firmwareResult.suffix and ' ' .. firmwareResult.suffix or ''))
+      text(47, tr(firmwareResult.detail))
     elseif saveError then text(40, tr(saveError), true) end
-    text(55, tr('Enter: waehlen'))
+    text(55, tr('Enter: wählen'))
     return 0
   end
   if view == 'firmware' then
     menuHeader(width, tr('Firmware erkennen'))
-    text(11, monoText('Firmware wird geprüft'))
+    text(11, tr('Firmware wird geprüft'))
     text(21, tr('MSP_FC_VARIANT per CRSF'))
     text(30, tr('ArduPilot-Versionsmeldung'))
-    text(39, monoText('und FC-Status prüfen'))
+    text(39, tr('und FC-Status prüfen'))
     text(47, tr('Nur am Boden, nur lesend'))
     text(57, tr('RTN: Abbruch'))
     return 0
@@ -560,7 +604,7 @@ local function run(event)
   if view == 'unsupported' then
     menuHeader(width, tr(menuItem == 2 and 'FC-Meldungen' or 'Letzte Armed-Phase'))
     text(15, tr('Nur mit ArduPilot'))
-    text(57, monoText('RTN: Menü'))
+    text(57, tr('RTN: Menü'))
     return 0
   end
   if view == 'language' then
@@ -569,7 +613,7 @@ local function run(event)
     for i = top, math.min(#i18n.languages, top + 3) do
       menuOption(width, 12 + (i - top) * 10, i18n.languages[i].name, languageItem == i)
     end
-    text(54, tr('Enter: waehlen'), false)
+    text(54, tr('Enter: wählen'), false)
     return 0
   end
   local v = monitor.values
@@ -627,7 +671,7 @@ local function run(event)
       lcd.drawText(2, 27, v.armed == 1 and 'ARMED' or v.armed == 0 and 'DISARMED' or '--', small)
     else
       local hint = monitor:fcModeHint()
-      if hint then lcd.drawText(2, 27, fit(tr(hint), leftRight - 2, small), small) end
+      if hint then drawMono(2, 27, fit(tr(hint), leftRight - 2, small), small) end
     end
     local fixes = {[0]='Keins', 'Nein', '2D', '3D', 'DGPS', 'RTKflt', 'RTKfix'}
     local fix = monitor.fix ~= nil and tr(fixes[monitor.fix] or '--')
@@ -647,9 +691,8 @@ local function run(event)
     end
   else
     local altitude = tr('Höhe')
-    if not nativeUmlauts and altitude == 'Höhe' then altitude = 'Hoehe' end
     local key, show = monitor:flightAltitude()
-    lcd.drawText(2, 10, key == 'gpsaltitude' and v.gpsaltitude ~= nil and 'GAlt' or altitude, small)
+    drawMono(2, 10, key == 'gpsaltitude' and v.gpsaltitude ~= nil and 'GAlt' or altitude, small)
     instrument(2, leftRight, key, false, not show)
     local function angle(key) return (string.gsub(compact(key), 'deg$', '°')) end
     -- Put the unit in the caption so a GPS reading cannot be mistaken for fix status.
@@ -657,7 +700,7 @@ local function run(event)
     local unit = config.sensors.speed.unit
     local number = string.match(speed, '^%S+')
     local label = unit and unit ~= '' and 'GPS ' .. unit or 'GPS-Tempo'
-    if textWidth(monoText(label), small) + textWidth(number, small) + 1 > leftRight - 2 then
+    if textWidth(tr(label), small) + textWidth(number, small) + 1 > leftRight - 2 then
       label = unit and unit ~= '' and 'GPS' .. unit or 'GSpd'
     end
     if textWidth(label, small) + textWidth(number, small) + 1 > leftRight - 2 then
@@ -688,7 +731,6 @@ local function run(event)
   else
     lcd.drawText(2, 57, tr('Rad: Seite'), small)
     local menu = tr('ENT: Menu')
-    if not nativeUmlauts and menu == 'ENT: Menü' then menu = 'ENT: Menue' end
     rightText(right, 57, menu, small)
     if receiver.message then
       local badge = receiver.message.severity <= 4 and 'FC!' or 'FC'

@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/diagnostics.lua
 -- Purpose: Summarize EdgeTX sensor and FC passthrough status for both displays.
--- Project version: 1.5.0
+-- Project version: 1.5.1
 -- Updated: 2026-11-26
 -- Authors: Christian Baun
 -- Development assistance: OpenAI (code, tests and documentation)
@@ -16,19 +16,33 @@ M.stateLabel = { valid = 'Gültig', missing = 'Nicht gefunden', stale = 'Veralte
   invalid = 'Ungültig', noapi = 'API fehlt', unknown = 'Unbekannt', unreceived = 'Nicht empfangen',
   unsupported = 'Nicht verfügbar' }
 
+-- Match the setup check's basic telemetry and HUD sources. Other sources
+-- can be absent, for example Alt on a Betaflight build without a barometer.
+local basic = {voltage=true, roll=true, pitch=true}
+local fcSensor = {voltage=true, current=true, remaining=true, used=true, mode=true, roll=true,
+  pitch=true, yaw=true, altitude=true, gpsaltitude=true, climb=true, gps=true,
+  heading=true, speed=true, satellites=true}
+function M.isOptional(entry)
+  return entry.key ~= 'lq' and not basic[entry.key]
+end
+
 function M.summary(monitor, receiver)
-  local sources, valid, issue = monitor.sensorList, 0, nil
+  local sources, valid = monitor.sensorList, 0
+  local hasFC, issue, optional
   for _, entry in ipairs(sources) do
     if entry.state == 'valid' then
       valid = valid + 1
-    elseif not issue and entry.state ~= 'noapi' then
-      issue = entry
+      if fcSensor[entry.key] then hasFC = true end
+    elseif entry.state ~= 'noapi' then
+      if basic[entry.key] then issue = issue or entry
+      elseif M.isOptional(entry) then optional = optional or entry end
     end
   end
   local fcState, fcAge = 'unsupported', nil
   if not monitor.betaflight then fcState, fcAge = receiver.status('armed') end
   return {
-    link = monitor.sources.lq, valid = valid, total = #sources, issue = issue,
+    link = monitor.sources.lq, valid = valid, total = #sources, hasFC = hasFC,
+    issue = issue, optional = optional,
     fcState = fcState, fcAge = fcAge,
     message = receiver.message, messageAge = receiver.age(receiver.message),
   }

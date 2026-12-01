@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Setup-only translations. Compile this catalogue separately on SW.
--- Project version: 1.5.0
+-- Project version: 1.5.1
 local english = [[
 
 GPS-Koordinaten|GPS coordinates

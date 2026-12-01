@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/i18n.lua
 -- Purpose: Provide the extensible GUI language registry, translations and fallback rules.
--- Project version: 1.5.0
+-- Project version: 1.5.1
 -- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -16,7 +16,7 @@
 -- directly in it, without allocating a translation hash table at startup.
 local catalogue = [[
 
-Enter: waehlen|ENTER:select RTN:back
+Enter: wählen|ENTER:select RTN:back
 Rest|Left
 Verbr.|Used
 FC-Meldungen|FC messages
@@ -37,6 +37,9 @@ Nicht eindeutig erkannt|Not identified
 Abfrage nicht verfügbar|Query unavailable
 Abgebrochen|Cancelled
 Armsperren|Arming blocks
+1 Sperrgrund|1 arming block
+vor %d s|%d s ago
+FC-Sensorwerte fehlen|No FC sensor readings
 Armsperren werden gelesen|Reading arming blocks
 Propeller abnehmen|Remove propellers
 CRSF-Werkzeuge schließen|Close raw CRSF tools
@@ -48,6 +51,7 @@ ENT: Update|ENT: Update
 (erneut abfragen)|(query again)
 Rad: blättern|Wheel: browse
 Status nicht verfügbar|Status unavailable
+Versionen: siehe README|Versions: see README
 FC-Status/Text: Nur AP|FC status/text: AP only
 Keine MSP-Antwort|No MSP response
 Ungültige MSP-Antwort|Invalid MSP response
@@ -81,6 +85,10 @@ DShot-Bitbang-Fehler|DShot bitbang error
 ACC nicht kalibriert|ACC not calibrated
 Motorprotokoll fehlt|Motor protocol missing
 Arm-Schalterstellung|Arm switch position
+Flip-Schalter aktiv|Flip switch active
+Höhenhalten aktiv|Altitude Hold active
+Position halten aktiv|Position Hold active
+Autopilot-Schalter aktiv|Autopilot switch active
 Letzte Firmware-Erkennung|Last firmware detection
 Kein Ergebnis dieser Sitzung|No result this session
 Firmware nicht unterstützt|Unsupported firmware
@@ -221,6 +229,11 @@ else
   for key, value in string.gmatch(catalogue, '([^\n|]+)|([^\n]+)') do english[key] = value end
   -- These labels are only used by COLOR. SW does not retain this string.
   for key, value in string.gmatch([[
+EdgeTX-Telemetrie:|EdgeTX telemetry:
+%d Sperrgründe|%d arming blocks
+%d–%d von %d|%d–%d of %d
+Optional: %s (%s)|Optional: %s (%s)
+ArduPilot-Versionsmeldung und FC-Status prüfen|ArduPilot version message and FC status
 Zurück|Back
 Menü|Menu
 Vollbild: Menü|Full screen: menu
@@ -231,7 +244,7 @@ Schweregrad %d|Severity %d
 Neuere|Newer
 Ältere|Older
 RC-Linkqualität|RC link quality
-APMon: grosse Zone waehlen|APMon: select a large zone
+APMon: große Zone wählen|APMon: select a large zone
 AKKU / STATUS / GPS|BATTERY / STATUS / GPS
 FLUG|FLIGHT
 Motoren|Motors
