@@ -13,9 +13,9 @@ MAVLink mode. The **Betaflight** profile uses standard CRSF sensors exposed
 by EdgeTX. APMon runs from the radio's SD card and does not need a laptop
 or a flight-controller script during use.
 
-Current project version: **1.4.1**, recorded in [VERSION](VERSION).
-The Betaflight battery menu makes clear whether the FC reports pack voltage
-or mean cell voltage. See the [v1.4.1 notes](releases/v1.4.1.md).
+Current project version: **1.5.0**, recorded in [VERSION](VERSION).
+**Flight Controller → Detect Firmware** can identify a supported FC and save
+the matching profile. See the [v1.5.0 notes](releases/v1.5.0.md).
 
 The GUI supports **English and German**, with English as the default.
 
@@ -166,9 +166,11 @@ for the features available without ArduPilot passthrough.
   disarming from the project menu.
 - **Language selection:** on the radio, with a central, extensible language registry.
 
-APMon sends **no flight commands, parameter changes or telemetry requests**.
-It does not modify model or FC settings. SW stores its language and clock
-preferences on the SD card. Both variants write a report only on request.
+APMon sends **no flight commands or parameter changes**. Monitoring is
+passive. Only the manually started firmware and arming checks send read-only
+requests. APMon does not modify EdgeTX model settings or FC settings.
+It stores its own preferences on the SD card and writes reports only on
+request.
 
 **Limitations:** LiDAR ground distance, raw optical-flow readings, VTX frequency,
 band/channel and PIT are not currently displayed. Reserved sensor configuration
@@ -256,8 +258,8 @@ frames rather than a full MAVLink stream.
 
 ## Betaflight telemetry over CRSF
 
-APMon reads Betaflight's CRSF values through EdgeTX, not through MAVLink or
-MSP. The [Wiki guide](https://github.com/christianbaun/APMon-EdgeTX/wiki/Betaflight-CRSF-EN)
+During normal monitoring, APMon reads Betaflight's CRSF values through EdgeTX
+without MSP queries. The [Wiki guide](https://github.com/christianbaun/APMon-EdgeTX/wiki/Betaflight-CRSF-EN)
 covers the firmware build, FC UART, receiver settings and sensor discovery.
 
 - **Battery and RC link:** voltage, current, reported percentage,
@@ -287,6 +289,17 @@ covers the firmware build, FC UART, receiver settings and sensor discovery.
 On the GX12: [Overview](images/screenshots/apmon-sw-gx12-overview-en-v1.1.0-2026-11-26-213457.png),
 [Flight](images/screenshots/apmon-sw-gx12-flight-en-v1.1.0-2026-11-26-213458.png)
 and [HUD](images/screenshots/apmon-sw-gx12-hud-level-en-v1.1.0-2026-11-26-213500.png).
+
+### Betaflight arming blocks
+
+On the bench with propellers removed, close other raw CRSF tools and open
+**Menu → Telemetry diagnostics → Arming blocks → Start query**. This read-only
+snapshot uses `MSP_STATUS` over ELRS/CRSF after verifying Betaflight 4.5.0
+and MSP API 1.46. No other firmware versions are decoded. Use the wheel to
+browse the reasons or the paging buttons on COLOR. Snapshots go stale after
+10 seconds and are neither saved nor exported. **FC reports no blocks** is
+not flight clearance. No usable response means **Status unavailable**.
+The decoder is simulator-tested. GX12 and TX15 bench validation is pending.
 
 ### Betaflight battery voltage
 
@@ -400,6 +413,17 @@ ArduPilot. APMon does not change any EdgeTX model, ELRS or FC settings.
 
 For receiver settings, sensor discovery and available features, see
 [Betaflight telemetry over CRSF](#betaflight-telemetry-over-crsf).
+
+**Detect Firmware:** On the bench with propellers removed, open **Menu →
+Flight Controller → Detect Firmware**. Close other tools that read raw CRSF
+telemetry first. APMon sends a read-only `MSP_FC_VARIANT` query over CRSF
+and listens for an explicit ArduPilot version message with FC-status
+passthrough. A supported, unambiguous result is saved for the active EdgeTX
+model. If the link does not return an identity, reports a different
+firmware, or gives conflicting evidence, APMon keeps the previous setting.
+An ArduPilot MAVLink setup may not forward a version message during the
+short check. In that case, select the profile manually. Normal monitoring
+remains passive. Detection does not write any FC settings.
 
 ### Automated deployment on Linux
 
@@ -758,7 +782,10 @@ age and repeat count of up to eight recent FC messages. **Radio time** is the
 local date and time at confirmation (`YYYY-MM-DD HH:MM:SS`). If the radio does
 not provide a valid calendar date and time in 2020–2099, the report says
 **Unavailable**. A plausible time is not proof that the clock is synchronized.
-The report contains no sensor
+The report also includes the last firmware-detection outcome for the active
+model if one is available in the current APMon session. Detection metadata is
+held in memory and discarded on model change. Exporting does not query the FC
+again or include raw telemetry frames. The report contains no sensor
 values or GPS coordinates from sensors. **Include FC text** is a separate
 choice for each export. FC text can itself contain location data. Review the
 report before sharing it. There is no background logging or automatic upload.

@@ -83,7 +83,9 @@ getSourceValue = function(name)
 end
 crossfireTelemetryPop = function()
   used = used + 1
-  if fifo[used] then return 0x80, fifo[used] end
+  local p = fifo[used]
+  if p and p.command then return p.command, p.payload end
+  if p then return 0x80, p end
 end
 crossfireTelemetryPush = function() error('APMon must not transmit') end
 sportTelemetryPush = crossfireTelemetryPush
@@ -373,6 +375,8 @@ render(enter)
 expect('Report saved','Bericht gespeichert')
 expect(reportPath)
 assert(string.find(sd[reportPath], 'S4 | ', 1, true))
+assert(string.find(sd[reportPath], localize('Last firmware detection: No result this session',
+  'Letzte Firmware-Erkennung: Kein Ergebnis dieser Sitzung'), 1, true))
 assert(string.find(sd[reportPath], localize('Radio time:', 'Senderzeit:') .. ' 2026-11-23 12:34:56', 1, true))
 for _, secret in ipairs({'0.123456','-0.654321','Battery warning'}) do
   assert(not string.find(sd[reportPath], secret, 1, true), 'sensitive data in default report')
@@ -434,14 +438,14 @@ render(prev)
 if not color then render(prev) end
 openMenu()
 choose(4, 'Telemetry diagnostics', 'Telemetrie-Diagnose')
-expect('Only with ArduPilot', 'Nur mit ArduPilot')
 assert(not has('Unavailable', 'Nicht verfügbar'))
-if not color then
-  expect('FC status and text', 'FC-Status und -Text')
+if color then expect('Only with ArduPilot', 'Nur mit ArduPilot')
+else
+  expect('FC status/text: AP only', 'FC-Status/Text: Nur AP')
   assert(not has('FC status', 'FC-Status') and not has('FC text', 'FC-Text'))
   frame('One full-width note for ArduPilot-only data', 'Ein Hinweis in voller Breite für ArduPilot-Daten')
 end
-if color then tap('Setup check','Einrichtungscheck') else render(prev); render(enter) end
+if color then tap('Setup check','Einrichtungscheck') else render(prev); render(prev); render(enter) end
 expect('Basic readings available', 'Basiswerte vorhanden')
 expect('Check fix for live GPS', 'Fix für Live-GPS prüfen')
 frame('Basic readings are available before GPS is confirmed', 'Basiswerte liegen auch ohne bestätigten GPS-Fix vor')
@@ -534,4 +538,154 @@ expect('HUD')
 expect('Cell avg', 'Zell-MW')
 expect(color and '3.80 V' or '3.80V')
 frame('Mean cell voltage in the HUD', 'Zellmittel im HUD')
+local queries = 0
+crossfireTelemetryPush = function(command, payload)
+  assert(command == 0x7A and payload[1] == 0xC8 and payload[2] == 0xEA
+    and (payload[3] == 0x30 or payload[3] == 0x31) and payload[4] == 0
+    and payload[5] == 2 and payload[6] == 2 and #payload == 6, 'only MSP_FC_VARIANT may be sent')
+  queries = queries + 1
+  return true
+end
+local function detect(current)
+  if color then tap('Detect Firmware', 'Firmware erkennen')
+  else
+    render(current == 'Betaflight' and nextEvent or prev)
+    expect('Detect Firmware', 'Firmware erkennen')
+    render(enter)
+  end
+  expect('Checking firmware', 'Firmware wird geprüft')
+  expect('MSP_FC_VARIANT over CRSF', 'MSP_FC_VARIANT per CRSF')
+  expect('ArduPilot version message', 'ArduPilot-Versionsmeldung')
+end
+openMenu()
+choose(7, 'Flight Controller', 'Flugcontroller')
+detect('Betaflight')
+frame('Read the FC identity without changing settings', 'FC-Kennung lesen, ohne Einstellungen am FC zu ändern')
+assert(queries == 0)
+tick(20)
+assert(queries == 1)
+tick(20, message('ArduCopter V4.6.3',6), packet(0x5001, 0))
+assert(sd[profilePath] == 'bf\n', 'profile must not change until the result is decided')
+tick(360)
+expect('Detected: ArduPilot', 'Erkannt: ArduPilot')
+expect('Profile saved', 'Profil gespeichert')
+expect('ArduPilot *')
+assert(sd[profilePath] == 'ap\n')
+detect('ArduPilot')
+tick(20)
+tick(20, {command=0x7B,payload={0xEA,0xC8,0x30,4,2,66,84,70,76}})
+tick(360)
+expect('Detected: Betaflight', 'Erkannt: Betaflight')
+expect('Betaflight *')
+assert(sd[profilePath] == 'bf\n')
+frame('The identified firmware is selected', 'Die erkannte Firmware ist ausgewählt')
+detect('Betaflight')
+tick(20)
+tick(380)
+expect('Not identified', 'Nicht eindeutig erkannt')
+expect('Profile unchanged', 'Profil bleibt unverändert')
+expect('Betaflight *')
+assert(sd[profilePath] == 'bf\n')
+detect('Betaflight')
+local previousQueries = queries
+if color then tap('Cancel', 'Abbrechen') else render(exit) end
+expect('Cancelled', 'Abgebrochen')
+expect('Profile unchanged', 'Profil bleibt unverändert')
+assert(queries == previousQueries and sd[profilePath] == 'bf\n')
+local oldReport = sd[reportPath]
+detect('Betaflight')
+tick(20)
+tick(20, {command=0x7B,payload={0xEA,0xC8,0x30,4,2,73,78,65,86,99,111,111,114,100}})
+tick(360)
+expect('Unsupported ID: INAV', 'Fremde Kennung: INAV')
+assert(sd[reportPath] == oldReport and sd[profilePath] == 'bf\n')
+previousQueries = queries
+render(exit)
+for _ = 1, 3 do render(prev) end
+render(enter)
+expect('Telemetry diagnostics', 'Telemetrie-Diagnose')
+if color then tap('Save report','Bericht speichern') else render(nextEvent); render(enter) end
+expect('Diagnostic report', 'Diagnosebericht')
+assert(sd[reportPath] == oldReport and queries == previousQueries)
+render(enter)
+expect('Report saved','Bericht gespeichert')
+assert(queries == previousQueries)
+local report = assert(sd[reportPath])
+assert(string.find(report, localize('Flight Controller: Betaflight', 'Flugcontroller: Betaflight'), 1, true))
+assert(string.find(report, localize('Last firmware detection: Unsupported firmware / MSP: INAV / Profile unchanged',
+  'Letzte Firmware-Erkennung: Firmware nicht unterstützt / MSP: INAV / Profil bleibt unverändert'), 1, true))
+assert(not string.find(report, 'coord', 1, true) and not string.find(report, '15.20 V', 1, true))
+frame('Export the result without starting another query', 'Ergebnis exportieren, ohne erneut abzufragen')
+render(exit)
+local armQueries = 0
+local function openArming()
+  if color then tap('Arming blocks', 'Armsperren')
+  else render(nextEvent); render(nextEvent); render(enter) end
+  expect('Remove propellers', 'Propeller abnehmen')
+end
+local function startArming()
+  render(enter)
+  expect('Reading arming blocks', 'Armsperren werden gelesen')
+  tick(20)
+end
+crossfireTelemetryPush = function(command, p)
+  local id = ({2,1,3,101})[armQueries % 4 + 1]
+  assert(command == 0x7A and id == p[5] and p[4] == 0 and p[6] == id and #p == 6)
+  armQueries = armQueries + 1
+  return true
+end
+local function reply(command, ...)
+  local bytes = {...}
+  local p = {0xEA, 0xC8, 0x30, #bytes, command}
+  for _, b in ipairs(bytes) do p[#p + 1] = b end
+  tick(20, {command=0x7B,payload=p})
+end
+local function status(lowByte)
+  reply(2, 66, 84, 70, 76)
+  reply(1, 0, 1, 46)
+  reply(3, 4, 5, 0)
+  reply(101, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 26,lowByte,0,0,0,0,0,0)
+end
+openArming()
+assert(armQueries == 0)
+if color then tap('Start query', 'Abfrage starten'); tick(20) else startArming() end
+status(132)
+assert(armQueries == 4)
+if color then
+  expect('RXLOSS - RC signal missing', 'RXLOSS - RC-Signal fehlt')
+  expect('THROTTLE - Throttle not low', 'THROTTLE - Gas nicht unten')
+else
+  expect('RXLOSS')
+  render(nextEvent)
+  expect('THROTTLE')
+  expect('Throttle not low', 'Gas nicht unten')
+end
+expect('Not flight clearance', 'Keine Flugfreigabe')
+frame('The FC reports why arming is blocked', 'Der FC meldet die Armsperrgründe')
+tick(1000)
+expect('Snapshot stale', 'Momentaufnahme veraltet')
+assert(not has('FC reports no blocks', 'FC meldet keine Armsperre') and armQueries == 4)
+startArming()
+status(0)
+expect('FC reports no blocks', 'FC meldet keine Armsperre')
+expect('Not flight clearance', 'Keine Flugfreigabe')
+startArming()
+assert(not has('FC reports no blocks', 'FC meldet keine Armsperre'))
+tick(150)
+expect('Status unavailable', 'Status nicht verfügbar')
+expect('No MSP response', 'Keine MSP-Antwort')
+assert(armQueries == 9)
+render(enter)
+if color then tap('Cancel', 'Abbrechen') else render(exit) end
+expect('Cancelled', 'Abgebrochen')
+assert(armQueries == 9)
+render(exit)
+expect('Telemetry diagnostics', 'Telemetrie-Diagnose')
+assert(armQueries == 9 and sd[profilePath] == 'bf\n' and sd[reportPath] == report)
+if color then tap('Arming blocks', 'Armsperren') else render(enter) end
+render(enter)
+if color then app.background(widget) else app.background() end
+tick(20)
+expect('Cancelled', 'Abgebrochen')
+assert(armQueries == 9, 'leaving the foreground must not send MSP')
 hostIO.write('done\t', count, '\n')

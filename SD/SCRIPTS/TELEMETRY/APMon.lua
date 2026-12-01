@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/TELEMETRY/APMon.lua
 -- Purpose: Render the GX12/Boxer telemetry pages, menus and saved language choice.
--- Project version: 1.4.1
--- Updated: 2026-11-26
+-- Project version: 1.5.0
+-- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -32,6 +32,8 @@ local project = module('project')
 local profile = module('fc_profile')
 local batterySetup = module('battery_setup')
 local batteryDraft
+local firmwareProbe, firmwareResult
+local arming
 local monitor = core.new(config, receiver, tracker, profile)
 local page, language, menuItem, languageItem = 1, 1, 1, 1
 local showClock, saveError, selectedMessage, messageDetail = false, nil, nil, nil
@@ -212,7 +214,7 @@ end
 local function saveReport(includeText)
   local timed, timestamp = pcall(module, 'report_time')
   local ok, saved = pcall(module, 'diagnostic_report', project.reportPath, project.version,
-    config, monitor, receiver, tr, includeText, timed and timestamp or nil)
+    config, monitor, receiver, tr, includeText, timed and timestamp or nil, profile.getDetection())
   return ok and saved == true
 end
 local function loadHud(draw)
@@ -249,13 +251,29 @@ local function loadTools(isDiagnostics)
     reportPath = view == 'report' and project.reportPath or nil,
   })
 end
-local function background() monitor:sample() end
+local function closeArming()
+  if arming.probe then arming.probe.cancel() end
+  arming = nil
+end
+local function background()
+  if arming and arming.probe then
+    arming.result, arming.probe = arming.probe.cancel(), nil
+  end
+  monitor:sample()
+end
 local function run(event)
   local exitEvent = match(event, EVT_VIRTUAL_EXIT or EVT_EXIT_BREAK)
   if standalone and view == 'data' and exitEvent then return 1 end
   monitor:sample()
+  if arming and (arming.model ~= profile.modelFilename() or not monitor.betaflight) then
+    closeArming()
+    view, sensorIndex = 'diagnostics', 1
+  end
   if uiBetaflight ~= nil and uiBetaflight ~= monitor.betaflight then
-    if view ~= 'data' then view = 'menu' end
+    if firmwareProbe then
+      firmwareResult, firmwareProbe = firmwareProbe.cancel(), nil
+      view, sensorIndex = 'profile', monitor.betaflight and 3 or 2
+    elseif view ~= 'data' then view = 'menu' end
     if not monitor.betaflight and menuItem == 8 then menuItem = 7 end
     batteryDraft = nil
     toolRenderer, messageDetail, messageList, selectedMessage = nil, nil, nil, nil
@@ -274,12 +292,30 @@ local function run(event)
   elseif view == 'gps' then
     if exitEvent then view = 'menu' end
   elseif view == 'diagnostics' then
-    if step ~= 0 then sensorIndex = (sensorIndex - 1 + step) % 3 + 1 end
+    if step ~= 0 then sensorIndex = (sensorIndex - 1 + step) % (monitor.betaflight and 4 or 3) + 1 end
     if exitEvent then view = 'menu'
     elseif enterEvent and toolRenderer then
       if sensorIndex == 1 then view, toolRenderer = 'sensors', nil
       elseif sensorIndex == 3 then view, toolRenderer = 'setup', nil
+      elseif sensorIndex == 4 then
+        view, toolRenderer = 'arming', nil
+        arming = {model=profile.modelFilename(), index=1}
       else view, toolRenderer, enterEvent, reportSaved = 'report', nil, false, nil end
+    end
+  elseif view == 'arming' then
+    if arming.probe then
+      local result
+      if exitEvent then result = arming.probe.cancel() else result = arming.probe.step() end
+      if result then arming.result, arming.probe = result, nil end
+    elseif exitEvent then
+      closeArming()
+      view, sensorIndex = 'diagnostics', 4
+    elseif enterEvent then
+      local ok, probe = pcall(module, 'arming_check', receiver, profile)
+      arming.result = not ok and {title='Abfrage nicht verfügbar'} or nil
+      arming.probe, arming.index = ok and probe or nil, 1
+    elseif arming.result and arming.result.reasons and #arming.result.reasons > 0 then
+      arming.index = (arming.index - 1 + step) % #arming.result.reasons + 1
     end
   elseif view == 'sensors' or view == 'setup' then
     if enterEvent or exitEvent then
@@ -322,16 +358,33 @@ local function run(event)
       view = 'menu'
     end
   elseif view == 'profile' then
-    if step ~= 0 then sensorIndex = 3 - sensorIndex end
+    if step ~= 0 then sensorIndex = (sensorIndex - 1 + step) % 3 + 1 end
     if exitEvent then view, saveError = 'menu', nil
     elseif enterEvent then
-      if profile.set(sensorIndex == 2 and 'Betaflight' or 'ArduPilot', getTime()) then
+      firmwareResult = nil
+      if sensorIndex == 1 then
+        local ok, probe = pcall(module, 'firmware_detect', receiver, profile)
+        if ok then view, firmwareProbe, saveError = 'firmware', probe, nil
+        else
+          firmwareResult = {state='unavailable', title='Abfrage nicht verfügbar', detail='Profil bleibt unverändert'}
+          profile.rememberDetection(profile.modelFilename(), firmwareResult)
+        end
+      elseif profile.set(sensorIndex == 3 and 'Betaflight' or 'ArduPilot', getTime()) then
         monitor:sample(true)
         uiBetaflight = monitor.betaflight
         view, saveError, selectedMessage, messageDetail, messageList = 'menu', nil, nil, nil, nil
       else
         saveError = 'Profil nicht gespeichert'
       end
+    end
+  elseif view == 'firmware' then
+    local result
+    if exitEvent then result = firmwareProbe.cancel() else result = firmwareProbe.step() end
+    if result then
+      firmwareResult, firmwareProbe = result, nil
+      monitor:sample(true)
+      uiBetaflight = monitor.betaflight
+      view, sensorIndex = 'profile', monitor.betaflight and 3 or 2
     end
   elseif view == 'battery' then
     if exitEvent then view, batteryDraft = 'menu', nil
@@ -363,7 +416,7 @@ local function run(event)
       elseif menuItem == 6 then
         view = 'gps'
       elseif menuItem == 7 then
-        view, sensorIndex, saveError = 'profile', monitor.betaflight and 2 or 1, nil
+        view, sensorIndex, saveError, firmwareResult = 'profile', monitor.betaflight and 3 or 2, nil, nil
       elseif menuItem == 8 and monitor.betaflight then
         view, sensorIndex, batteryDraft = 'battery', 1, batterySetup.open(monitor, profile)
       end
@@ -412,6 +465,39 @@ local function run(event)
     if view ~= 'report' or reportSaved == nil then return 0 end
   end
   toolRenderer, toolError, toolPhase = nil, nil, nil
+  if view == 'arming' then
+    menuHeader(width, tr('Armsperren'))
+    local result = arming.result
+    if arming.probe then
+      text(12, tr('Armsperren werden gelesen'))
+      text(57, tr('RTN: Abbruch'))
+    elseif not result then
+      text(12, tr('Nur am Boden, nur lesend'))
+      text(22, monoText('Propeller abnehmen'))
+      text(32, tr('CRSF-Werkzeuge schließen'))
+      text(57, tr('ENT: Abfrage starten'))
+    else
+      local elapsed = result.time and getTime() - result.time
+      if not elapsed then
+        text(12, monoText('Status nicht verfügbar'))
+        text(22, monoText(result.title))
+      elseif elapsed < 0 or elapsed >= 1000 then
+        text(12, tr('Momentaufnahme veraltet'))
+      else
+        local count = #result.reasons
+        text(12, (count > 0 and arming.index .. '/' .. count .. '  ' or '')
+          .. string.format(tr('vor %ds'), math.floor(elapsed / 100)))
+        local reason = result.reasons[arming.index]
+        if reason then
+          text(22, reason.name or tr('Unbekanntes Bit:') .. ' ' .. reason.bit)
+          if reason.detail then text(32, monoText(reason.detail)) end
+        else text(22, tr('FC meldet keine Armsperre')) end
+      end
+      text(46, tr('Keine Flugfreigabe'))
+      text(57, tr('ENT: Erneut abfragen'))
+    end
+    return 0
+  end
   if view == 'report' then
     menuHeader(width, tr('Diagnosebericht'))
     text(11, tr(reportSaved and 'Bericht gespeichert' or 'Schreibfehler'), not reportSaved)
@@ -441,10 +527,24 @@ local function run(event)
   end
   if view == 'profile' then
     menuHeader(width, tr('Flugcontroller'))
-    menuOption(width, 14, 'ArduPilot' .. (monitor.betaflight and '' or ' *'), sensorIndex == 1)
-    menuOption(width, 25, 'Betaflight' .. (monitor.betaflight and ' *' or ''), sensorIndex == 2)
-    if saveError then text(40, tr(saveError), true) end
+    menuOption(width, 11, tr('Firmware erkennen'), sensorIndex == 1)
+    menuOption(width, 20, 'ArduPilot' .. (monitor.betaflight and '' or ' *'), sensorIndex == 2)
+    menuOption(width, 29, 'Betaflight' .. (monitor.betaflight and ' *' or ''), sensorIndex == 3)
+    if firmwareResult then
+      text(39, monoText(firmwareResult.title) .. (firmwareResult.suffix and ' ' .. firmwareResult.suffix or ''))
+      text(47, monoText(firmwareResult.detail))
+    elseif saveError then text(40, tr(saveError), true) end
     text(55, tr('Enter: waehlen'))
+    return 0
+  end
+  if view == 'firmware' then
+    menuHeader(width, tr('Firmware erkennen'))
+    text(11, monoText('Firmware wird geprüft'))
+    text(21, tr('MSP_FC_VARIANT per CRSF'))
+    text(30, tr('ArduPilot-Versionsmeldung'))
+    text(39, monoText('und FC-Status prüfen'))
+    text(47, tr('Nur am Boden, nur lesend'))
+    text(57, tr('RTN: Abbruch'))
     return 0
   end
   if view == 'unsupported' then

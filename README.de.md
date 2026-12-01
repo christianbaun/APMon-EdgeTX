@@ -13,9 +13,9 @@ ExpressLRS im MAVLink-Modus. Das **Betaflight-Profil** liest die normalen
 CRSF-Sensoren, die EdgeTX bereitstellt. APMon läuft von der SD-Karte und
 benötigt zur Laufzeit weder einen Laptop noch ein Skript im Flight Controller.
 
-Der aktuelle Projektstand ist **Version 1.4.1**, siehe [VERSION](VERSION).
-Das Betaflight-Akkumenü macht deutlich, ob der FC die Packspannung oder
-das Zellmittel meldet. Siehe [Versionsnotizen zu v1.4.1](releases/v1.4.1.md).
+Der aktuelle Projektstand ist **Version 1.5.0**, siehe [VERSION](VERSION).
+**Flugcontroller → Firmware erkennen** kann einen unterstützten FC erkennen
+und das passende Profil speichern. Siehe [Versionsnotizen zu v1.5.0](releases/v1.5.0.md).
 
 Die GUI unterstützt **Englisch und Deutsch**. Englisch ist die Standardsprache.
 
@@ -165,10 +165,11 @@ sind ohne ArduPilot-Passthrough nutzbar.
   im Projektmenü nachsehen.
 - **Sprachwahl:** direkt am Sender. Weitere Sprachen können zentral ergänzt werden.
 
-APMon sendet **keine Flugbefehle, Parameteränderungen oder Telemetrieanfragen**.
-Es verändert keine Modell- oder FC-Einstellungen. SW speichert Sprache und
-Uhreinstellung auf der SD-Karte. Beide Varianten schreiben einen Bericht nur
-auf ausdrücklichen Wunsch.
+APMon sendet **keine Flugbefehle oder Parameteränderungen**. Die Überwachung
+ist passiv. Nur die manuell gestartete Firmware-Erkennung und Armsperrenabfrage
+senden lesende Anfragen. APMon verändert keine EdgeTX-Modell- oder
+FC-Einstellungen. Es speichert eigene Einstellungen auf der SD-Karte und
+schreibt Berichte nur auf ausdrücklichen Wunsch.
 
 **Grenzen:** LiDAR-Bodenabstand, Optical-Flow-Rohdaten, VTX-Frequenz, Band/Kanal
 und PIT werden derzeit nicht angezeigt. Die vorhandenen Konfigurationseinträge
@@ -258,7 +259,7 @@ begrenzte Auswahl der Passthrough-Pakete aus.
 
 ## Betaflight-Telemetrie über CRSF
 
-APMon liest Betaflight-CRSF-Werte über EdgeTX, nicht über MAVLink oder MSP.
+Im normalen Betrieb liest APMon Betaflight-CRSF-Werte über EdgeTX ohne MSP-Abfragen.
 Die [Wiki-Anleitung](https://github.com/christianbaun/APMon-EdgeTX/wiki/Betaflight-CRSF-DE)
 beschreibt Firmware-Build, FC-UART, Empfängereinstellungen und Sensorsuche.
 
@@ -291,6 +292,18 @@ beschreibt Firmware-Build, FC-UART, Empfängereinstellungen und Sensorsuche.
 Auf der GX12: [Übersicht](images/screenshots/apmon-sw-gx12-overview-de-v1.1.0-2026-11-26-210700.png),
 [Flugwerte](images/screenshots/apmon-sw-gx12-flight-de-v1.1.0-2026-11-26-210702.png)
 und [HUD](images/screenshots/apmon-sw-gx12-hud-level-de-v1.1.0-2026-11-26-210704.png).
+
+### Betaflight-Armsperren
+
+Am Boden mit abgenommenen Propellern andere Raw-CRSF-Werkzeuge schließen
+und **Menü → Telemetrie-Diagnose → Armsperren → Abfrage starten** wählen.
+APMon liest einmal `MSP_STATUS` über ELRS/CRSF, nachdem Betaflight 4.5.0
+und MSP-API 1.46 bestätigt wurden. Andere Firmwareversionen werden nicht
+ausgewertet. Mit dem Drehgeber oder auf COLOR per Touch durch die Gründe
+blättern. Nach 10 Sekunden ist die Momentaufnahme veraltet. Sie wird weder
+gespeichert noch exportiert. **FC meldet keine Armsperre** ist keine
+Flugfreigabe. Ohne verwertbare Antwort bleibt der **Status nicht verfügbar**.
+Der Decoder ist im Simulator getestet. Bodentests auf GX12 und TX15 stehen aus.
 
 ### Betaflight-Akkuspannung
 
@@ -415,6 +428,18 @@ in EdgeTX, ExpressLRS oder am Flight Controller.
 
 Empfängereinstellungen, Sensorsuche und verfügbare Funktionen stehen unter
 [Betaflight-Telemetrie über CRSF](#betaflight-telemetrie-über-crsf).
+
+**Firmware erkennen:** Am Boden mit abgenommenen Propellern **Menü →
+Flugcontroller → Firmware erkennen** öffnen. Andere Werkzeuge schließen,
+die CRSF-Rohtelemetrie lesen. APMon sendet die reine Leseabfrage
+`MSP_FC_VARIANT` über CRSF und achtet auf eine ausdrückliche
+ArduPilot-Versionsmeldung zusammen mit dem FC-Status aus Passthrough.
+Ein eindeutiges, unterstütztes Ergebnis wird für das aktive EdgeTX-Modell
+gespeichert. Ohne Kennung, bei anderer Firmware oder widersprüchlichen
+Daten bleibt die bisherige Auswahl erhalten. Falls ein ArduPilot-Aufbau
+über MAVLink während der kurzen Abfrage keine Versionsmeldung weiterleitet,
+das Profil manuell wählen. Die normale Überwachung bleibt passiv. APMon
+ändert keine FC-Einstellungen.
 
 ### Automatisches Deployment unter Linux
 
@@ -782,6 +807,10 @@ FC-Meldungen. **Senderzeit** ist das lokale Datum und die Uhrzeit beim
 Bestätigen (`JJJJ-MM-TT HH:MM:SS`). Liefert der Sender kein gültiges Datum
 mit Uhrzeit im Bereich 2020–2099, steht dort **Nicht verfügbar**. Ein
 plausibler Zeitstempel garantiert keine korrekt gestellte Senderuhr.
+Der Bericht enthält auch das letzte Ergebnis der Firmware-Erkennung für
+das aktive Modell, falls es in der aktuellen APMon-Sitzung vorliegt. Das
+Ergebnis bleibt im Arbeitsspeicher und wird beim Modellwechsel verworfen.
+Der Export startet keine neue Abfrage und enthält keine Telemetrie-Rohframes.
 Sensorwerte und GPS-Koordinaten aus Sensoren fehlen bewusst.
 **Mit FC-Klartext** muss bei jedem Export ausdrücklich gewählt werden.
 Meldungstexte können selbst Standortdaten enthalten. Den Bericht vor dem

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- APMon: locate the exact, explicitly verified source used by the armed summary.
--- Project version: 1.4.1
+-- Project version: 1.5.0
 return function(monitor, config, name)
   local candidate
   for _, key in ipairs({'altitude', 'gpsaltitude'}) do

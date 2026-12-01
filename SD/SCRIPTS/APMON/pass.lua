@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/pass.lua
 -- Purpose: Decode ELRS ArduPilot passthrough frames, status text and data freshness.
--- Project version: 1.4.1
+-- Project version: 1.5.0
 -- Updated: 2026-11-26
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -135,6 +135,15 @@ local function reset()
   if armedSummary then armedSummary:reset() end
 end
 local enabled = true
+local probe, probeSince, probeUntil
+function M.claimProbe(owner, now, untilTime)
+  if probe and now >= probeSince and now <= probeUntil then return false end
+  probe, probeSince, probeUntil = owner, now, untilTime
+  return true
+end
+function M.releaseProbe(owner)
+  if probe == owner then probe, probeSince, probeUntil = nil, nil, nil end
+end
 function M.enable(on)
   if enabled ~= on then
     enabled = on
@@ -144,6 +153,10 @@ end
 function M.poll()
   if not enabled then return end
   local now = getTime()
+  if probe then
+    if now >= probeSince and now <= probeUntil then return end
+    probe, probeSince, probeUntil = nil, nil, nil
+  end
   if M.last == now then return end
   if M.last and now < M.last then reset() end
   if type(crossfireTelemetryPop) ~= 'function' then return end

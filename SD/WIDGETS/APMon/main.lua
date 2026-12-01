@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/WIDGETS/APMon/main.lua
 -- Purpose: Render the color dashboard, full-screen project menu and language selection.
--- Project version: 1.4.1
--- Updated: 2026-11-27
+-- Project version: 1.5.0
+-- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -46,7 +46,12 @@ end
 local function update(widget, opts)
   widget.options, widget.sessionLanguage, widget.sessionClock = opts, nil, nil
 end
-local function background(widget) widget.monitor:sample() end
+local function background(widget)
+  if widget.arming and widget.arming.probe then
+    widget.arming.result, widget.arming.probe = widget.arming.probe.cancel(), nil
+  end
+  widget.monitor:sample()
+end
 local function languageOf(widget)
   local index = widget.sessionLanguage or (widget.options and widget.options.Language)
   return i18n.languages[index] and index or 1
@@ -56,6 +61,14 @@ local function clockEnabled(widget)
   return widget.options and widget.options.Clock == 1
 end
 local function setView(widget, view, focus)
+  if widget.firmwareProbe and view ~= 'firmware' then
+    widget.firmwareProbe.cancel()
+    widget.firmwareProbe = nil
+  end
+  if widget.arming and view ~= 'arming' then
+    if widget.arming.probe then widget.arming.probe.cancel() end
+    widget.arming = nil
+  end
   widget.view, widget.focus = view, focus
 end
 local menuW, warningW = 148, 196
@@ -123,7 +136,7 @@ local function rows(widget, layout)
     return layout.menuTop, math.max(1, widget.focus - layout.menuRows + 1), menuCount(widget), layout.menuRows
   end
   if widget.view == 'battery' then return layout.languageTop + 2 * layout.step, 1, batterySetup.count, batterySetup.count end
-  local count = widget.view == 'profile' and 3 or #i18n.languages + 1
+  local count = widget.view == 'profile' and 4 or #i18n.languages + 1
   return layout.languageTop, math.max(1, widget.focus - layout.languageRows + 1), count, layout.languageRows
 end
 local function messagePage(widget)
@@ -152,6 +165,12 @@ local function diagnosticButton(z, index)
   local right = math.floor(inner * diagnosticBounds[index + 1] / 100)
   return 12 + x, right - x - (index < #diagnosticLabels and 4 or 0)
 end
+local function armingWindow(z, layout)
+  local top, back = layout.header + 10, z.h - layout.rowHeight - 12
+  local list = top + layout.step
+  local step = layout.step
+  return top, back, list, math.max(1, math.floor((back - step * 2 - list) / step))
+end
 local function messageBack(z, layout)
   return z.h - layout.rowHeight - 16
 end
@@ -173,13 +192,50 @@ local function handleInput(widget, z, layout, event, touch)
     widget.messageDetail, widget.selectedMessage, widget.messageList = nil, nil, nil
     return
   end
-  if event == 0 then return end
   local enter = event == EVT_VIRTUAL_ENTER
   local exit = event == EVT_VIRTUAL_EXIT
   local tap = event == EVT_TOUCH_TAP and touch
   local function inButton(top, height)
     return tap and tap.x >= 12 and tap.x < z.w - 12 and tap.y >= top and tap.y < top + height
   end
+  if widget.view == 'firmware' then
+    local probe = widget.firmwareProbe
+    local result
+    if exit or inButton(z.h - layout.rowHeight - 12, layout.rowHeight - 3) then result = probe.cancel()
+    else result = probe.step() end
+    if result then
+      widget.firmwareResult, widget.firmwareProbe = result, nil
+      widget.monitor:sample(true)
+      widget.uiBetaflight = widget.monitor.betaflight
+      setView(widget, 'profile', widget.monitor.betaflight and 3 or 2)
+    end
+    return
+  end
+  if widget.view == 'arming' then
+    local state = widget.arming
+    local _, back, _, visible = armingWindow(z, layout)
+    local button = inButton(back, layout.rowHeight - 3)
+    if state.probe then
+      local result
+      if exit or button then result = state.probe.cancel() else result = state.probe.step() end
+      if result then state.result, state.probe = result, nil end
+    elseif exit or (button and tap.x >= z.w / 2) then
+      setView(widget, 'diagnostics', 5)
+    elseif enter or button then
+      local ok, probe = pcall(module, 'arming_check', receiver, profile)
+      state.result = not ok and {title='Abfrage nicht verfügbar'} or nil
+      state.probe, state.first = ok and probe or nil, 1
+    elseif state.result and state.result.reasons then
+      local step = (event == EVT_VIRTUAL_NEXT or event == EVT_ROT_RIGHT) and 1
+        or (event == EVT_VIRTUAL_PREV or event == EVT_ROT_LEFT) and -1 or 0
+      if inButton(back - layout.step * 2, layout.step) then
+        step = tap.x < z.w / 2 and -visible or visible
+      end
+      state.first = math.max(1, math.min(math.max(1, #state.result.reasons - visible + 1), state.first + step))
+    end
+    return
+  end
+  if event == 0 then return end
   if not widget.view then
     local top = layout.footerY - 5
     local nextPage = event == EVT_VIRTUAL_NEXT or event == EVT_ROT_RIGHT
@@ -237,7 +293,7 @@ local function handleInput(widget, z, layout, event, touch)
           local timed, timestamp = pcall(module, 'report_time')
           return module('diagnostic_report', project.reportPath, project.version, config,
             widget.monitor, receiver, function(key) return i18n.text(languageOf(widget), key) end,
-            choice == 2, timed and timestamp or nil)
+            choice == 2, timed and timestamp or nil, profile.getDetection())
         end
         local ok, saved = pcall(save)
         widget.reportSaved = ok and saved == true
@@ -274,12 +330,14 @@ local function handleInput(widget, z, layout, event, touch)
         widget.sensorFirst = math.max(1, math.min(last, first + step))
       end
     else
-      local n = #diagnosticLabels
+      local n = #diagnosticLabels + (widget.monitor.betaflight and 1 or 0)
       if event == EVT_VIRTUAL_NEXT then widget.focus = widget.focus % n + 1
       elseif event == EVT_VIRTUAL_PREV then widget.focus = (widget.focus - 2) % n + 1 end
       local choice = enter and widget.focus
-      if inButton(back, rowHeight - 3) then
-        for i = 1, n do
+      if widget.monitor.betaflight and inButton(back - rowHeight, rowHeight - 3) then
+        choice = 5
+      elseif inButton(back, rowHeight - 3) then
+        for i = 1, #diagnosticLabels do
           local x, width = diagnosticButton(z, i)
           if tap.x >= x and tap.x < x + width then choice = i; break end
         end
@@ -294,6 +352,9 @@ local function handleInput(widget, z, layout, event, touch)
         setView(widget, 'report', 1)
       elseif choice == 3 then
         setView(widget, 'setup', 1)
+      elseif choice == 5 then
+        widget.arming = {model=profile.modelFilename(), first=1}
+        setView(widget, 'arming', 1)
       end
     end
     return
@@ -399,8 +460,8 @@ local function handleInput(widget, z, layout, event, touch)
     elseif widget.focus == 6 then
       setView(widget, 'gps', 1)
     elseif widget.focus == 7 then
-      widget.profileError = nil
-      setView(widget, 'profile', widget.monitor.betaflight and 2 or 1)
+      widget.profileError, widget.firmwareResult = nil, nil
+      setView(widget, 'profile', widget.monitor.betaflight and 3 or 2)
     elseif widget.focus == 8 and widget.monitor.betaflight then
       widget.batteryDraft = batterySetup.open(widget.monitor, profile)
       setView(widget, 'battery', 1)
@@ -410,8 +471,19 @@ local function handleInput(widget, z, layout, event, touch)
     if widget.focus <= #i18n.languages then widget.sessionLanguage = widget.focus end
     setView(widget, 'menu', 1)
   elseif widget.view == 'profile' then
-    if widget.focus == 3 then setView(widget, 'menu', 7)
-    elseif profile.set(widget.focus == 2 and 'Betaflight' or 'ArduPilot', getTime()) then
+    widget.firmwareResult = nil
+    if widget.focus == 4 then setView(widget, 'menu', 7)
+    elseif widget.focus == 1 then
+      local ok, probe = pcall(module, 'firmware_detect', receiver, profile)
+      widget.profileError = nil
+      if ok then
+        widget.firmwareProbe = probe
+        setView(widget, 'firmware', 1)
+      else
+        widget.firmwareResult = {state='unavailable', title='Abfrage nicht verfügbar', detail='Profil bleibt unverändert'}
+        profile.rememberDetection(profile.modelFilename(), widget.firmwareResult)
+      end
+    elseif profile.set(widget.focus == 3 and 'Betaflight' or 'ArduPilot', getTime()) then
       widget.monitor:sample(true)
       widget.uiBetaflight = widget.monitor.betaflight
       widget.messageDetail, widget.selectedMessage, widget.messageList = nil, nil, nil
@@ -464,8 +536,14 @@ local function refresh(widget, event, touch)
     literal(x, y, tr(value), color, maxWidth, font)
   end
   m:sample()
+  if widget.arming and (widget.arming.model ~= profile.modelFilename() or not m.betaflight) then
+    setView(widget, 'diagnostics', 1)
+  end
   if widget.uiBetaflight ~= nil and widget.uiBetaflight ~= m.betaflight then
-    setView(widget)
+    if widget.firmwareProbe then
+      widget.firmwareResult, widget.firmwareProbe = widget.firmwareProbe.cancel(), nil
+      setView(widget, 'profile', m.betaflight and 3 or 2)
+    else setView(widget) end
     widget.messageDetail, widget.selectedMessage, widget.messageList = nil, nil, nil
   end
   widget.uiBetaflight = m.betaflight
@@ -486,6 +564,8 @@ local function refresh(widget, event, touch)
   rect(z.x, z.y, z.w, layout.header, info)
   local heading = widget.view == 'language' and 'Sprache'
     or widget.view == 'profile' and 'Flugcontroller'
+    or widget.view == 'firmware' and 'Firmware erkennen'
+    or widget.view == 'arming' and 'Armsperren'
     or widget.view == 'battery' and 'Akku'
     or widget.view == 'unsupported' and (widget.focus == 2 and 'FC-Meldungen' or 'Letzte Armed-Phase')
     or widget.view == 'warningDetail' and 'Letzte FC-Warnung'
@@ -498,6 +578,66 @@ local function refresh(widget, event, touch)
     or widget.view == 'gps' and 'GPS-Details'
     or widget.view == 'sensors' and 'Sensoren' or hudPage and 'HUD' or project.title
   text(left, z.y + 8, heading, bg, inner - 40, headingFont)
+  if widget.view == 'firmware' then
+    local y = layout.header + 12
+    for i, line in ipairs({'Firmware wird geprüft', 'MSP_FC_VARIANT per CRSF',
+        'ArduPilot-Versionsmeldung', 'und FC-Status prüfen', 'Nur am Boden, nur lesend'}) do
+      text(left, y + (i - 1) * layout.step, line, i == 1 and info or normal, inner)
+    end
+    local back = z.h - layout.rowHeight - 12
+    rect(left, back, inner, layout.rowHeight - 3, panel)
+    text(left + 8, back + 4, 'Abbrechen', info, inner - 16)
+    return
+  end
+  if widget.view == 'arming' then
+    local state = widget.arming
+    local result = state.result
+    local top, back, list, visible = armingWindow(z, layout)
+    local height, step = layout.rowHeight - 3, layout.step
+    local half = math.floor(inner / 2)
+    local function button(x, y, w, label, active)
+      rect(x, y, w, height, active and info or panel)
+      text(x + 8, y + 4, label, active and bg or info, w - 16)
+    end
+    if state.probe then
+      text(left, top, 'Armsperren werden gelesen', info, inner)
+      button(left, back, inner, 'Abbrechen', false)
+      return
+    end
+    if not result then
+      text(left, top, 'Nur am Boden, nur lesend', info, inner)
+      text(left, top + step, 'Propeller abnehmen', normal, inner)
+      text(left, top + 2 * step, 'CRSF-Werkzeuge schließen', normal, inner)
+    else
+      local elapsed = result.time and getTime() - result.time
+      if not elapsed then
+        text(left, top, 'Status nicht verfügbar', warn, inner)
+        text(left, list, result.title, normal, inner)
+      elseif elapsed < 0 or elapsed >= 1000 then
+        text(left, top, 'Momentaufnahme veraltet', warn, inner)
+      else
+        local count = #result.reasons
+        local age = string.format(tr('vor %ds'), math.floor(elapsed / 100))
+        local last = math.min(count, state.first + visible - 1)
+        literal(left, top, (count > 0 and state.first .. '-' .. last .. '/' .. count .. '  ' or '') .. age, info, inner)
+        if count == 0 then text(left, list, 'FC meldet keine Armsperre', normal, inner) end
+        for i = state.first, last do
+          local reason = result.reasons[i]
+          local label = reason.name or tr('Unbekanntes Bit:') .. ' ' .. reason.bit
+          if reason.detail then label = label .. ' - ' .. tr(reason.detail) end
+          literal(left, list + (i - state.first) * step, label, normal, inner)
+        end
+        if count > visible then
+          text(left, back - 2 * step, '< Vorige', info, half)
+          text(left + half, back - 2 * step, 'Weitere >', info, half)
+        end
+      end
+      text(left, back - step, 'Keine Flugfreigabe', info, inner)
+    end
+    button(left, back, half - 2, result and 'Erneut abfragen' or 'Abfrage starten', true)
+    button(left + half + 2, back, inner - half - 2, 'Zurück', false)
+    return
+  end
   local clockRight = z.w
   if not widget.view then
     local counter = hudPage and '2/2' or '1/2'
@@ -741,15 +881,17 @@ local function refresh(widget, event, touch)
       local rows = {
         { 'RC-Link', linkValue, link and link.name, link and link.state ~= 'valid' },
         { 'EdgeTX-Sensoren', counts, issue and (issue.name .. ': ' .. tr(state[issue.state])), not m.api or issue },
-         { 'FC-Status (Passthrough)', tr(m.betaflight and 'Nur mit ArduPilot' or state[data.fcState]),
-           age, not m.betaflight and data.fcState ~= 'valid' },
-        { 'Letzte FC-Textmeldung', messageAge and string.format(tr('vor %ds'), messageAge)
-            or tr(m.betaflight and 'Nur mit ArduPilot'
-             or data.fcState == 'noapi' and state.noapi or state.unreceived),
-          message and message.value, message and message.severity <= 4 },
       }
+      if m.betaflight then
+        rows[3] = {'FC-Status und -Text', tr('Nur mit ArduPilot')}
+      else
+        rows[3] = {'FC-Status (Passthrough)', tr(state[data.fcState]), age, data.fcState ~= 'valid'}
+        rows[4] = {'Letzte FC-Textmeldung', messageAge and string.format(tr('vor %ds'), messageAge)
+          or tr(data.fcState == 'noapi' and state.noapi or state.unreceived),
+          message and message.value, message and message.severity <= 4}
+      end
       text(left, top, 'Datenquellen', info, inner)
-      local noteY = back - layout.smallHeight - 4
+      local noteY = back - layout.smallHeight - 4 - (m.betaflight and layout.rowHeight or 0)
       local stride = math.floor((noteY - listTop) / #rows)
       local font = stride < layout.smallHeight * 2 + 7 and (TINSIZE or regularFont) or regularFont
       local _, line = lcd.sizeText('Ag', font + CUSTOM_COLOR)
@@ -763,6 +905,7 @@ local function refresh(widget, event, touch)
         if row[3] then literal(left + 8, rowY + line, row[3], row[4] and warn or info, inner - 16, font) end
       end
       text(left, noteY, 'Gültige Sensordaten sind keine Flugfreigabe.', info, inner)
+      if m.betaflight then button(left, back - layout.rowHeight, inner, 'Armsperren', widget.focus == 5) end
       for i, label in ipairs(diagnosticLabels) do
         local x, width = diagnosticButton(z, i)
         local font = lcd.sizeText(tr(label), regularFont + CUSTOM_COLOR) > width - 12
@@ -879,8 +1022,15 @@ local function refresh(widget, event, touch)
     local rowHeight = widget.view == 'menu' and layout.menuRowHeight or layout.rowHeight
     if widget.view == 'language' then
       text(left, z.h - layout.smallHeight - 8, 'Nur für diese Sitzung', info, inner)
-    elseif widget.view == 'profile' and widget.profileError then
-      text(left, z.h - layout.smallHeight - 8, 'Profil nicht gespeichert', warn, inner)
+    elseif widget.view == 'profile' then
+      local result = widget.firmwareResult
+      if result then
+        local y = z.h - 2 * layout.step - 8
+        literal(left, y, tr(result.title) .. (result.suffix and ' ' .. result.suffix or ''), info, inner)
+        text(left, y + layout.step, result.detail, result.state == 'saved' and normal or warn, inner)
+      elseif widget.profileError then
+        text(left, z.h - layout.smallHeight - 8, 'Profil nicht gespeichert', warn, inner)
+      end
     end
     local draft = widget.view == 'battery' and widget.batteryDraft
     if draft then
@@ -908,9 +1058,10 @@ local function refresh(widget, event, touch)
           or i == 7 and 'Flugcontroller'
           or i == 8 and m.betaflight and 'Akku'
           or 'Zurück'
-      elseif widget.view == 'profile' and i <= 2 then
-        local name = i == 1 and 'ArduPilot' or 'Betaflight'
-        label = name .. ((i == 2) == m.betaflight and ' *' or '')
+      elseif widget.view == 'profile' and i == 1 then label = 'Firmware erkennen'
+      elseif widget.view == 'profile' and i <= 3 then
+        local name = i == 2 and 'ArduPilot' or 'Betaflight'
+        label = name .. ((i == 3) == m.betaflight and ' *' or '')
       elseif draft then label, batteryWarning = batterySetup.label(draft, i, tr, false, m)
       else
         label = widget.view == 'language' and i <= #i18n.languages and i18n.languages[i].name or 'Zurück'

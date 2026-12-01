@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: tests/check.lua
 -- Purpose: Test sensor handling, passthrough decoding and both UIs with simulated EdgeTX APIs.
--- Project version: 1.4.1
--- Updated: 2026-11-27
+-- Project version: 1.5.0
+-- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -1680,6 +1680,19 @@ do
   assert(has('current: Missing, Curr / Curr / Gültig'))
   assert(has('Report message 10') and has('Report message 3') and not has('Report message 2'))
   assert(not has('[ARMED]') and not has('7.25'))
+  local function detectionReport(outcome, expected)
+    assert(loadScript('/SCRIPTS/APMON/diagnostic_report.lua')(
+      path, versionLabel, cfg, mon, rx, function(key) return key end, false, nil, outcome))
+    assert(has('Letzte Firmware-Erkennung: ' .. expected))
+    assert(not has('ArduCopter V4.5.7') and not has('Report message 10') and not has('7.25'))
+  end
+  detectionReport({state='saved',name='ArduPilot',method='passthrough',raw='ArduCopter V4.5.7'},
+    'ArduPilot / Profil gespeichert / ArduPilot-Kennung per Passthrough')
+  detectionReport({state='notSaved',name='Betaflight',method='msp',id='BTFL'},
+    'Betaflight / Profil nicht gespeichert / MSP: BTFL')
+  detectionReport({state='unsupported',method='msp',id='INAV\nnot a field'},
+    'Firmware nicht unterstützt / Profil bleibt unverändert\n')
+  assert(not has('not a field') and not has('MSP:'))
   for _, date in ipairs({
     {year=2027,mon=2,day=29,hour=12,min=0,sec=0},
     {year=2028,mon=4,day=31,hour=12,min=0,sec=0},
@@ -1873,6 +1886,170 @@ do
     and not monitor:cellAverage() and not monitor:fcModeHint())
 end
 do
+  local savedPop, savedPush = crossfireTelemetryPop, crossfireTelemetryPush
+  local function reply(id)
+    return {0xEA,0xC8,0x30,4,2,string.byte(id,1,4)}
+  end
+  local function verify(frames, expected, target, option)
+    local rx = loadScript('/SCRIPTS/APMON/pass.lua')(4)
+    local active, filename, writes, pushes = 'ArduPilot', 'model01.yml', 0, 0
+    local prefs = {
+      get=function() return active end,
+      modelFilename=function() return filename end,
+      set=function(name)
+        assert(name == target)
+        if option == 'writeDenied' then return false end
+        active, writes = name, writes + 1
+        return true
+      end,
+    }
+    local fifo = option == 'queued' and {{0x7B, reply('BTFL')}} or {}
+    crossfireTelemetryPop = function()
+      local row = table.remove(fifo, 1)
+      if row then return row[1], row[2] end
+    end
+    crossfireTelemetryPush = function(command, p)
+      pushes = pushes + 1
+      assert(command == 0x7A and p[5] == 2)
+      return true
+    end
+    if option == 'noApi' then crossfireTelemetryPop = nil end
+    local probe = loadScript('/SCRIPTS/APMON/firmware_detect.lua')(rx, prefs)
+    rx.poll()
+    assert(pushes == 0)
+    assert(not probe.step())
+    fifo, now = frames, now + 50
+    if option == 'modelChanged' then filename = 'model02.yml' end
+    local result
+    if option == 'cancelled' then result = probe.cancel()
+    else
+      result = probe.step()
+      if not result then
+        now = now + 350
+        result = probe.step()
+      end
+    end
+    assert(result and result.state == expected, result and result.state or 'no result')
+    assert(result.name == target)
+    assert(writes == (expected == 'saved' and 1 or 0))
+    assert(active == (expected == 'saved' and target or 'ArduPilot'))
+    if expected == 'unsupported' then assert(result.id == 'INAV') end
+    assert(rx.claimProbe({}, now, now + 10), 'probe did not release the receive queue')
+  end
+  verify({{0x7B,reply('BTFL')}}, 'saved', 'Betaflight')
+  verify({{0x7B,reply('ARDU')}}, 'saved', 'ArduPilot')
+  verify({{0x7B,reply('INAV')}}, 'unsupported')
+  verify({{0x7B,{0xEA,0xC8,0x3F,4,2,66,84}}, {0x7B,{0xEA,0xC8,0x20,70,76}}}, 'saved', 'Betaflight')
+  verify({{0x7B,{0xEA,0xC8,0x3F,4,2,66,84}}, {0x7B,{0xEA,0xC8,0x21,70,76}}}, 'unknown')
+  local wrong, errorReply, wrongAddress = reply('BTFL'), reply('BTFL'), reply('BTFL')
+  wrong[5], errorReply[3], wrongAddress[2] = 3, 0xB0, 0xEC
+  verify({{0x7B,wrong},{0x7B,errorReply},{0x7B,wrongAddress}}, 'unknown')
+  verify({}, 'unknown', nil, 'queued')
+  verify({{0x80,single(0x5001,0)}, {0x80,message('Using EKF Source Set 2')}}, 'unknown')
+  verify({{0x80,message('ArduCopter V4.5.7')}}, 'unknown')
+  verify({{0x80,message('ArduCopter V4.5.7')}, {0x80,single(0x5001,0)}}, 'saved', 'ArduPilot')
+  verify({{0x7B,reply('BTFL')}, {0x80,message('ArduCopter V4.5.7')}, {0x80,single(0x5001,0)}}, 'conflict')
+  verify({{0x7B,reply('BTFL')}}, 'unknown', nil, 'modelChanged')
+  verify({{0x7B,reply('BTFL')}}, 'notSaved', 'Betaflight', 'writeDenied')
+  verify({}, 'unavailable', nil, 'noApi')
+  verify({}, 'cancelled', nil, 'cancelled')
+  crossfireTelemetryPop, crossfireTelemetryPush = savedPop, savedPush
+end
+do
+  local savedPop, savedPush = crossfireTelemetryPop, crossfireTelemetryPush
+  local transport = loadScript('/SCRIPTS/APMON/msp_read.lua')()
+  local function frame(command, payload, first)
+    if not payload then return {} end
+    local size = #payload
+    first = first or size
+    local packets = {{0xEA, 0xC8, 0x3F, size, command, string.byte(payload, 1, first)}}
+    if first < size then packets[2] = {0xEA, 0xC8, 0x20, string.byte(payload, first + 1, size)} end
+    return packets
+  end
+  local variant, api, version = frame(2, 'BTFL'), frame(1, string.char(0,1,46)), frame(3, string.char(4,5,0))
+  assert(transport.reader(2, 4, 4)(variant[1]) == 'BTFL')
+  local function status(extra, count, a, b, c, d)
+    return string.rep('\0', 15) .. string.char(extra) .. string.rep('\255', extra)
+      .. string.char(count, a, b, c, d, 0, 0, 0)
+  end
+  local function test(expected, replies, numSent, option)
+    local rx = loadScript('/SCRIPTS/APMON/pass.lua')(4)
+    local name, active, index, fifo = 'one.yml', 'Betaflight', 0, {}
+    local prefs = {modelFilename=function() return name end, get=function() return active end}
+    crossfireTelemetryPop = function()
+      local p = table.remove(fifo, 1)
+      if p then return 0x7B, p end
+    end
+    crossfireTelemetryPush = function(command, p)
+      index = index + 1
+      local id = ({2,1,3,101})[index]
+      assert(id and command == 0x7A and #p == 6 and p[1] == 0xC8 and p[2] == 0xEA
+        and p[3] == 0x30 + index - 1 and p[4] == 0 and p[5] == id and p[6] == id)
+      fifo = {}
+      for i, reply in ipairs(replies[index] or {}) do fifo[i] = reply end
+      return true
+    end
+    assert(transport.push(99, 0) == nil and index == 0)
+    if option == 'noApi' then crossfireTelemetryPush = nil end
+    if option == 'queued' then fifo = frame(2, 'BTFL') end
+    local contender = {}
+    if option == 'busy' then assert(rx.claimProbe(contender, now, now + 600)) end
+    local probe = loadScript('/SCRIPTS/APMON/arming_check.lua')(rx, prefs)
+    assert(index == 0)
+    local result = probe.step()
+    if option == 'model' then name = 'two.yml'
+    elseif option == 'profile' then active = 'ArduPilot'
+    elseif option == 'cancel' then result = probe.cancel() end
+    for _ = 1, 25 do
+      if result then break end
+      now = now + 10
+      result = probe.step()
+    end
+    assert(result and result.state == expected,
+      'expected ' .. expected .. ', got ' .. (result and result.state or 'no result') .. ' after ' .. index .. ' requests')
+    assert(index == numSent and probe.step() == result)
+    assert((result.time ~= nil) == (expected == 'valid'))
+    if option == 'busy' then
+      assert(not rx.claimProbe({}, now, now + 10))
+      rx.releaseProbe(contender)
+    end
+    local token = {}
+    assert(rx.claimProbe(token, now, now + 10), 'arming probe did not release its lease')
+    rx.releaseProbe(token)
+    return result.reasons
+  end
+  local function checked(payload, split)
+    return {variant, api, version, frame(101, payload, split)}
+  end
+  local reasons = test('valid', checked(status(2, 26, 132, 16, 0, 128), 13), 4)
+  assert(#reasons == 4 and reasons[1].name == 'RXLOSS' and reasons[2].name == 'THROTTLE'
+    and reasons[3].name == 'CALIB' and reasons[4].bit == 31 and not reasons[4].name)
+  assert(#test('valid', checked(status(0, 26, 0, 0, 0, 0)), 4) == 0)
+  test('invalid', checked(string.sub(status(1, 26, 0, 0, 0, 0), 1, 24)), 4)
+  test('invalid', checked(status(0, 25, 0, 0, 0, 0)), 4)
+  local incomplete = checked(status(0, 26, 0, 0, 0, 0), 12)
+  incomplete[4][2][3] = 0x21
+  test('invalid', incomplete, 4)
+  incomplete[4][2] = nil
+  test('invalid', incomplete, 4)
+  local errorReply = checked(status(0, 26, 0, 0, 0, 0))
+  errorReply[4][1][3] = 0xBF
+  test('invalid', errorReply, 4)
+  local wrongAddress = checked(status(0, 26, 0, 0, 0, 0))
+  wrongAddress[4][1][2] = 0xEC
+  test('timeout', wrongAddress, 4)
+  test('unsupported', {frame(2, 'INAV')}, 1)
+  test('unsupported', {variant, frame(1, string.char(0,1,47))}, 2)
+  test('unsupported', {variant, api, frame(3, string.char(4,5,1))}, 3)
+  test('timeout', {}, 1, 'queued')
+  test('cancelled', {variant}, 1, 'model')
+  test('cancelled', {variant}, 1, 'profile')
+  test('cancelled', {variant}, 1, 'cancel')
+  test('unavailable', {}, 0, 'noApi')
+  test('unavailable', {}, 0, 'busy')
+  crossfireTelemetryPop, crossfireTelemetryPush = savedPop, savedPush
+end
+do
   local rx = loadScript('/SCRIPTS/APMON/pass.lua')(4, nil, true)
   rx.decode(0x80, message('One warning', 4), 100)
   for i = 1, 3 do rx.decode(0x80, message('Notice ' .. i, 5), 100 + i) end
@@ -2040,6 +2217,16 @@ do
   io, fstat = writable, nil
   local prefs = loadScript('/SCRIPTS/APMON/fc_profile.lua')()
   local other = loadScript('/SCRIPTS/APMON/fc_profile.lua')()
+  prefs.rememberDetection(modelFile, {state='saved',name='Betaflight',method='msp',id='BTFL',raw='discard'})
+  assert(prefs.getDetection().id == 'BTFL' and prefs.getDetection().raw == nil and next(fs) == nil)
+  assert(not other.getDetection())
+  local lastModel = modelFile
+  modelFile = 'model02.yml'
+  prefs.get(now) -- discard on switch even without opening the report
+  prefs.rememberDetection(lastModel, {state='unknown'})
+  assert(not prefs.getDetection())
+  modelFile = lastModel
+  assert(not prefs.getDetection())
   assert(not other.getBattery(modelFile, now))
   assert(not prefs.setBattery('other.yml', 'pack', 4, now))
   assert(not prefs.setBattery(modelFile, 'pack', 33, now))
@@ -2178,4 +2365,4 @@ do
   assert(drawOf('STABILIZE') and drawOf('DISARMED') and not drawOf('Old ArduPilot message'))
 end
 
-print('OK: sensors, GPS, HUD, armed-summary gaps, dated diagnostic reports, setup check, FC warnings, bilingual UI, restricted mono Lua, FC profiles')
+print('OK: sensors, GPS, HUD, armed-summary gaps, dated diagnostic reports, setup check, FC warnings, bilingual UI, restricted mono Lua, FC profiles, Betaflight arming blocks')

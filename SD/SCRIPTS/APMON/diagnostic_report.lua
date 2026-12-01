@@ -2,7 +2,7 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/diagnostic_report.lua
 -- Purpose: Write a one-shot diagnostic snapshot to the radio's SD card.
--- Project version: 1.4.1
+-- Project version: 1.5.0
 -- Updated: 2026-11-26
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
@@ -11,11 +11,31 @@
 -- See LICENSE in the repository or SCRIPTS/APMON/LICENSE.txt in SD packages.
 -- =============================================================================
 
-local path, version, config, monitor, receiver, tr, includeText, senderTime = ...
+local path, version, config, monitor, receiver, tr, includeText, senderTime, detection = ...
 if not (io and io.open and io.write and io.close) then return false end
 
 local function clean(value)
   return type(value) == 'string' and string.gsub(value, '%c', ' ') or '--'
+end
+local function firmwareResult()
+  local states = {saved='Profil gespeichert', notSaved='Profil nicht gespeichert',
+    unknown='Nicht eindeutig erkannt', unsupported='Firmware nicht unterstützt',
+    conflict='Widersprüchliche Kennung', unavailable='Abfrage nicht verfügbar', cancelled='Abgebrochen'}
+  local state = type(detection) == 'table' and states[detection.state]
+  if not state then return tr('Kein Ergebnis dieser Sitzung') end
+  local value = tr(state)
+  local name = detection.name
+  if name == 'Betaflight' or name == 'ArduPilot' then value = name .. ' / ' .. value end
+  if detection.method == 'msp' and type(detection.id) == 'string'
+      and string.match(detection.id, '^[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]$') then
+    value = value .. ' / MSP: ' .. detection.id
+  elseif detection.method == 'passthrough' and name == 'ArduPilot' then
+    value = value .. ' / ' .. tr('ArduPilot-Kennung per Passthrough')
+  end
+  if detection.state ~= 'saved' and detection.state ~= 'notSaved' then
+    value = value .. ' / ' .. tr('Profil bleibt unverändert')
+  end
+  return value
 end
 
 local function writeReport(file)
@@ -36,6 +56,7 @@ local function writeReport(file)
   end
   line('APMon ' .. version .. ' | ' .. tr('Diagnosebericht'))
   line(tr('Flugcontroller') .. ': ' .. (monitor.betaflight and 'Betaflight' or 'ArduPilot'))
+  line(tr('Letzte Firmware-Erkennung') .. ': ' .. firmwareResult())
   line('EdgeTX: ' .. clean(firmware) .. ' (' .. clean(radio) .. ')')
   line(tr('Senderzeit') .. ': ' .. (senderTime or tr('Nicht verfügbar')))
   if monitor.betaflight then

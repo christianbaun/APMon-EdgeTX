@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/mono_tools.lua
 -- Purpose: Draw the optional SW diagnostic screens on demand.
--- Project version: 1.4.1
--- Updated: 2026-11-26
+-- Project version: 1.5.0
+-- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -28,15 +28,18 @@ return function(_, width, sensorIndex, text)
   field(2, right, 19, 'Sensoren', monitor.api and string.format(monoText('%d/%d gültig'), data.valid, data.total)
     or monoText(state.noapi))
   if monitor.betaflight then
-    text(27, tr('FC-Status und -Text'))
-    text(35, tr('Nur mit ArduPilot'))
+    text(26, tr('FC-Status/Text: Nur AP'))
+    ui.option(width, 33, tr('Sensoren'), sensorIndex == 1)
+    ui.option(width, 41, tr('Bericht speichern'), sensorIndex == 2)
+    ui.option(width, 49, tr('Einrichtungscheck'), sensorIndex == 3)
+    ui.option(width, 57, tr('Armsperren'), sensorIndex == 4)
   else
     local fc = monoText(state[data.fcState])
     if data.fcAge then fc = fc .. ' ' .. data.fcAge .. 's' end
     field(2, right, 27, 'FC-Status', fc)
     field(2, right, 35, 'FC-Text', data.messageAge and string.format(tr('vor %ds'), data.messageAge) or '--')
+    ui.option(width, 43, tr('Sensoren'), sensorIndex == 1)
+    ui.option(width, 50, tr('Bericht speichern'), sensorIndex == 2)
+    ui.option(width, 57, tr('Einrichtungscheck'), sensorIndex == 3)
   end
-  ui.option(width, 43, tr('Sensoren'), sensorIndex == 1)
-  ui.option(width, 50, tr('Bericht speichern'), sensorIndex == 2)
-  ui.option(width, 57, tr('Einrichtungscheck'), sensorIndex == 3)
 end

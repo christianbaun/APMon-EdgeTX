@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/i18n.lua
 -- Purpose: Provide the extensible GUI language registry, translations and fallback rules.
--- Project version: 1.4.1
--- Updated: 2026-11-26
+-- Project version: 1.5.0
+-- Updated: 2026-11-30
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -22,6 +22,67 @@ Verbr.|Used
 FC-Meldungen|FC messages
 Sprache|Language
 Flugcontroller|Flight Controller
+Firmware erkennen|Detect Firmware
+Firmware wird geprüft|Checking firmware
+MSP_FC_VARIANT per CRSF|MSP_FC_VARIANT over CRSF
+ArduPilot-Versionsmeldung|ArduPilot version message
+und FC-Status prüfen|and FC status
+Nur am Boden, nur lesend|Bench only, read only
+Erkannt:|Detected:
+Fremde Kennung:|Unsupported ID:
+Profil gespeichert|Profile saved
+Profil bleibt unverändert|Profile unchanged
+Widersprüchliche Kennung|Conflicting identity
+Nicht eindeutig erkannt|Not identified
+Abfrage nicht verfügbar|Query unavailable
+Abgebrochen|Cancelled
+Armsperren|Arming blocks
+Armsperren werden gelesen|Reading arming blocks
+Propeller abnehmen|Remove propellers
+CRSF-Werkzeuge schließen|Close raw CRSF tools
+Abfrage starten|Start query
+Erneut abfragen|Query again
+ENT: Abfrage starten|ENT: start query
+ENT: Erneut abfragen|ENT: query again
+Status nicht verfügbar|Status unavailable
+FC-Status/Text: Nur AP|FC status/text: AP only
+Keine MSP-Antwort|No MSP response
+Ungültige MSP-Antwort|Invalid MSP response
+Momentaufnahme veraltet|Snapshot stale
+FC meldet keine Armsperre|FC reports no blocks
+Keine Flugfreigabe|Not flight clearance
+Unbekanntes Bit:|Unknown bit:
+Gas nicht unten|Throttle not low
+RC-Signal fehlt|RC signal missing
+Kalibrierung läuft|Calibrating
+Neigung zu groß|Tilt too high
+Failsafe aktiv|Failsafe active
+Kein Gyro erkannt|Gyro not detected
+Arm an nach RC-Ausfall|Arm on after RC loss
+Failsafe-Modus aktiv|Failsafe mode active
+Startschutz ausgelöst|Runaway prevention
+Absturz erkannt|Crash detected
+FC startet noch|Startup delay
+Prearm fehlt|Prearm missing
+FC-Last zu hoch|FC load too high
+CLI aktiv|CLI active
+Konfigurationsmenü aktiv|Config menu active
+BST sperrt Armen|BST blocks arming
+MSP sperrt Armen|MSP blocks arming
+Paralyze aktiv|Paralyze active
+GPS-Fix unzureichend|Insufficient GPS fix
+Rescue-Schalter aktiv|Rescue switch active
+DShot-Telemetrie fehlt|DShot telemetry missing
+Neustart erforderlich|Reboot required
+DShot-Bitbang-Fehler|DShot bitbang error
+ACC nicht kalibriert|ACC not calibrated
+Motorprotokoll fehlt|Motor protocol missing
+Arm-Schalterstellung|Arm switch position
+Letzte Firmware-Erkennung|Last firmware detection
+Kein Ergebnis dieser Sitzung|No result this session
+Firmware nicht unterstützt|Unsupported firmware
+ArduPilot-Kennung per Passthrough|ArduPilot identity via passthrough
+RTN: Abbruch|RTN: cancel
 Profil nicht gespeichert|Profile not saved
 Nur mit ArduPilot|Only with ArduPilot
 Rad: Seite|Wheel: page
@@ -199,6 +260,8 @@ Letzte FC-Textmeldung|Last FC text message
 Gültige Sensordaten sind keine Flugfreigabe.|Valid sensor data is not flight clearance.
 Vorige|Previous
 Weitere|Next
+< Vorige|< Previous
+Weitere >|Next >
 Rad: HUD|Wheel: HUD
 Rad links: Übersicht|Wheel left: Overview
 Armed-Zeit, nicht Flugzeit|Time armed, not flight time

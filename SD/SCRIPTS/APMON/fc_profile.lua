@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Local APMon preference, keyed by the EdgeTX model file, not its display name.
--- Project version: 1.4.1
+-- Project version: 1.5.0
 local current, checked = 'ArduPilot', nil
 local battery, batteryModel, batteryChecked
+local detection, detectionModel
 local function modelFilename()
   if not model or type(model.getInfo) ~= 'function' then return end
   local info = model.getInfo()
@@ -26,11 +27,27 @@ end
 local function get(now)
   -- Share changes between Tools and already loaded COLOR widgets without
   -- reading the SD card on every telemetry sample.
-  if not checked or now < checked or now - checked >= 200 then
+  local refresh = not checked or now < checked or now - checked >= 200
+  local filename
+  if refresh or detection then filename = modelFilename() end
+  if detection and (filename ~= detectionModel or checked and now < checked) then
+    detection, detectionModel = nil, nil
+  end
+  if refresh then
     checked = now
-    current = read(path('fc', modelFilename())) == 'bf\n' and 'Betaflight' or 'ArduPilot'
+    current = read(path('fc', filename)) == 'bf\n' and 'Betaflight' or 'ArduPilot'
   end
   return current
+end
+local function rememberDetection(filename, result)
+  if not filename or filename ~= modelFilename() then return end
+  detectionModel = filename
+  -- Deliberately keep only status metadata, never FC text or raw frames.
+  detection = {state=result.state, name=result.name, id=result.id, method=result.method}
+end
+local function getDetection()
+  if detection and modelFilename() ~= detectionModel then detection, detectionModel = nil, nil end
+  return detection
 end
 local function write(filePath, value)
   if not filePath or not io or not io.open then return false end
@@ -83,4 +100,5 @@ local function setBattery(filename, voltage, cells, now)
   battery, batteryModel, batteryChecked = {voltage=voltage, cells=voltage == 'pack' and cells or nil}, filename, now
   return true
 end
-return { get = get, set = set, modelFilename = modelFilename, getBattery = getBattery, setBattery = setBattery }
+return { get = get, set = set, modelFilename = modelFilename, getBattery = getBattery, setBattery = setBattery,
+  rememberDetection = rememberDetection, getDetection = getDetection }
