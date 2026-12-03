@@ -227,7 +227,7 @@ Die Tabelle nennt die auf Hardware getesteten APMon-Versionen. Ein Strich bedeut
 | TX16S MK3 (Farbe, 800 × 480) | 1.2.0 | 1.5.2 |
 | GX12 (S/W, 128 × 64) | 1.2.0 | 1.1.0, 1.4.1, 1.5.2 |
 | RadioMaster Zorro (S/W, 128 × 64) | 1.0.0 | — |
-| Boxer (S/W, 128 × 64) | — | — |
+| Boxer (S/W, 128 × 64) | — | 1.5.2 |
 | Andere Sender (je nach Modell) | — | — |
 
 Der ArduPilot-Referenzaufbau nutzt **EdgeTX 2.12.5** und **ExpressLRS 4.1.0**
@@ -321,7 +321,7 @@ Für die Standardquelle `RxBt` im Betaflight-Configurator per CLI
 `get report_cell_voltage` prüfen. `OFF` steht für Packspannung, `ON` für
 mittlere Zellspannung. In APMon das Profil **Betaflight** auswählen und bis
 **Menü → Akku** unterhalb von **Flugcontroller** blättern. Auf COLOR zuerst
-APMon im Vollbild öffnen. 3S-Vorschaubeispiele: [GX12 SW (1.4.1)](images/screenshots/apmon-sw-gx12-battery-setup-betaflight-3s-preview-de-v1.4.1-2026-11-30-122549.png) · [TX15 COLOR (1.4.1)](images/screenshots/apmon-color-tx15-battery-setup-betaflight-3s-preview-de-v1.4.1-2026-11-30-122859.png).
+APMon im Vollbild öffnen. Vorschaubeispiele: [Boxer SW, 6S (1.5.2, Englisch)](images/screenshots/apmon-sw-boxer-battery-setup-betaflight-6s-preview-en-v1.5.2-2026-12-03-005644.png) · [TX15 COLOR, 3S (1.4.1)](images/screenshots/apmon-color-tx15-battery-setup-betaflight-3s-preview-de-v1.4.1-2026-11-30-122859.png).
 
 1. **Spannungsart** (**FC** auf SW) antippen oder mit **ENTER** wechseln.
    **Packspannung vom FC** entspricht `OFF`, **Zellmittel vom FC** entspricht
