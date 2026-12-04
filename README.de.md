@@ -1,8 +1,8 @@
 <img align="right" src="images/apmon-logo.svg" width="88" height="88" alt="APMon-Logo mit Telemetrie-Puls">
 
-# APMon — ArduPilot Telemetry Monitor for EdgeTX radios
+# APMon — ArduPilot (and Betaflight) Telemetry Monitor for EdgeTX radios
 
-[English](README.md) | **Deutsch**
+[English](https://github.com/christianbaun/APMon-EdgeTX#readme) | **Deutsch**
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
@@ -728,8 +728,9 @@ und FC-Textmeldungen. Nur ein ArduPilot-Statuspaket aktualisiert das Alter des
 FC-Status. Neue GPS-Daten oder Textmeldungen ersetzen kein Statuspaket.
 
 Unter **Sensoren** stehen Name, Zustand und der zuletzt von APMon akzeptierte
-Wert des jeweiligen Sensors. **NEXT/PREV** oder der Drehgeber blättern. Auf
-COLOR geht das auch per Touch. Ein alter Wert bleibt nach einem Ausfall nur
+Wert des jeweiligen Sensors. Auf COLOR heißt die rechte Spalte **Status**.
+**NEXT/PREV** oder der Drehgeber blättern. Auf COLOR geht das auch per Touch.
+Ein alter Wert bleibt nach einem Ausfall nur
 als letzter Wert sichtbar und wird nicht als Live-Wert übernommen. Nicht
 konfigurierte Sensoren zählen nicht mit. Die Werte sind keine Flugfreigabe.
 
@@ -769,6 +770,9 @@ Auf SW mit dem Drehgeber oder **NEXT/PREV** zu den acht Detailseiten
 blättern, auf COLOR auch per **Vorige/Weitere**. Der Check prüft RC-Linkqualität, FC-Status,
 GPS-Koordinaten, GPS-Fixtyp, Akkuspannung, Strom und mAh-Zähler. Er zeigt
 Quelle und Status sowie bei Bedarf einen Hinweis zum nächsten Schritt.
+Ist eine GPS-Quelle erkannt, ohne dass EdgeTX die Aktualität ihres Werts
+meldet, steht dort **Status unbekannt**. **EdgeTX-Version prüfen** erscheint
+nur, wenn die benötigte API fehlt.
 So können GPS-Koordinaten gültig sein, obwohl noch kein Fixtyp empfangen
 wurde. Der Fixtyp-Check wertet ArduPilot-Passthrough aus und leitet keinen
 Fix aus Koordinaten oder Satellitenzahl ab. Der Check ändert keine

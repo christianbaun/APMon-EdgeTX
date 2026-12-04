@@ -706,6 +706,7 @@ messages. Only an ArduPilot status packet resets the FC status age. GPS and
 text updates do not count as status packets.
 
 **Sensors** shows each source's name, status and last value accepted by APMon.
+On COLOR, the right-hand column is labeled **Status**.
 Browse with the wheel or **NEXT/PREV**, or use the touch controls on COLOR.
 After a sensor drops out, its cached value remains visible only as the last
 value, not as live telemetry. Unconfigured sensors are not counted. Valid
@@ -747,7 +748,10 @@ Use the wheel or **NEXT/PREV** on SW, or **Previous/Next** on COLOR, for
 the eight detail pages. The check covers
 RC link quality, FC status, GPS coordinates, GPS fix type, battery voltage,
 current and the mAh counter. The check shows the source and its status and,
-where appropriate, suggests a next step. For example, valid GPS coordinates
+where appropriate, suggests a next step. If a GPS source is detected but
+EdgeTX does not report whether its value is current, the check shows
+**Status unknown**. **Check EdgeTX version** appears only if the required
+API is missing. For example, valid GPS coordinates
 can coexist with a fix type that was never received. The fix-type check uses
 ArduPilot passthrough, not satellite count or coordinates. The check never
 changes radio or FC settings and is not a flight-readiness check.
