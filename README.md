@@ -1,6 +1,6 @@
 <img align="right" src="images/apmon-logo.svg" width="88" height="88" alt="APMon telemetry pulse logo">
 
-# APMon — ArduPilot Telemetry Monitor for EdgeTX radios
+# APMon — ArduPilot (and Betaflight) Telemetry Monitor for EdgeTX radios
 
 **English** | [Deutsch](README.de.md)
 

@@ -4,6 +4,7 @@
 local english = [[
 
 GPS-Koordinaten|GPS coordinates
+Status unbekannt|Status unknown
 GPS-Fixtyp|GPS fix type
 Akkuspannung|Battery voltage
 Packspannung|Pack voltage

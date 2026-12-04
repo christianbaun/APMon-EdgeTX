@@ -9,7 +9,7 @@ return {
     invalid='Ungültig', noapi='API fehlt', unknown='Unbekannt',
     unreceived='Nicht empfangen', disabled='Nicht konfiguriert'},
   tips = {missing='Sensoren neu suchen', stale='Auf neue Werte warten',
-    invalid='Quelle/Einheit prüfen', unknown='EdgeTX-Version prüfen',
+    invalid='Quelle/Einheit prüfen',
     noapi='EdgeTX-Version prüfen', disabled='config.lua prüfen'},
   fixes = {[0]='Kein GPS', 'Kein Fix', '2D', '3D', 'DGPS', 'RTK float', 'RTK fix'},
 }

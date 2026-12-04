@@ -1010,6 +1010,12 @@ local function diagTap(w, label)
   end
   error('Missing button: ' .. label)
 end
+local function assertSensorStatusHeader(valueLabel, statusLabel)
+  local sensor, value, status, row = drawOf('Sensor'), drawOf(valueLabel), drawOf('Status'), drawOf(statusLabel)
+  assert(sensor and value and status and row)
+  assert(sensor.y == status.y and value.y == status.y and value.x + value.w <= status.x)
+  assert(status.y < row.y and status.x + status.w == row.x + row.w)
+end
 colorDisplay, LCD_W, LCD_H, lcd.sizeText = true, 480, 320, measure
 local z = {x=0,y=0,w=480,h=272}
 incoming = {single(0x5001, 0), message('Sensoren')}
@@ -1028,9 +1034,10 @@ assert(drawOf('Valid') and drawOf('Sensoren')) -- incoming text stays unchanged
 diagTap(diagColor, 'Sensors')
 assert(drawOf('Sensors', 8) and drawOf('Alt') and drawOf('7.5 m'))
 assert(drawOf('Stale') and drawOf('Not found'))
+assertSensorStatusHeader('Last value', 'Stale')
 local oldRange = assert(drawOf('1-6 / 16'))
 diagTap(diagColor, 'Next')
-assert(not drawOf(oldRange.text) and drawOf('Previous'))
+assert(not drawOf(oldRange.text) and drawOf('Previous') and drawOf('Status'))
 diagTap(diagColor, 'Back')
 assert(drawOf('Telemetry diagnostics', 8))
 now = now + 301
@@ -1048,6 +1055,7 @@ for _, dims in ipairs({{440,252}, {800,480}}) do
   assert(drawOf('Telemetrie-Diagnose', 8) and drawOf('API fehlt') and drawOf('Veraltet'))
   diagTap(germanDiag, 'Sensoren')
   assert(drawOf('Sensoren', 8) and drawOf('Letzter Wert') and drawOf('API fehlt'), table.concat(calls, ' | '))
+  assertSensorStatusHeader('Letzter Wert', 'API fehlt')
   diagFrame(germanDiag, EVT_VIRTUAL_EXIT)
   diagTap(germanDiag, 'Zurück')
   assert(drawOf('> Telemetrie-Diagnose'))
@@ -1770,6 +1778,8 @@ do
   check(6, 'Stromsensor', 'Ungültig', 'Curr', 'Quelle/Einheit prüfen', 'Erkannt:', 'Curr, Amps')
   mon.sources.current.state = 'stale'
   check(6, 'Stromsensor', 'Veraltet', 'Curr', 'Auf neue Werte warten', 'Erkannt:', 'Curr, Amps')
+  mon.sources.current.state = 'unknown'
+  check(6, 'Stromsensor', 'Unbekannt', 'Curr', nil, 'Erkannt:', 'Curr, Amps')
   mon.sources.current.state = 'missing'
   check(6, 'Stromsensor', 'Nicht gefunden', nil, 'Sensoren neu suchen', nil, 'Curr, Amps')
   mon.sources.current.state = 'noapi'
@@ -2394,6 +2404,23 @@ do
     and tip == 'Kein bestätigter Fix' and sourceLabel == 'Erkannt:')
   local rows, live = loadScript('/SCRIPTS/APMON/gps_details.lua')()(first.monitor)
   assert(not live and rows[1][2] == '--' and rows[2][2] == '--' and rows[4][2] == '12' and rows[5][2] == '--')
+  local originalSource = getSourceValue
+  getSourceValue = function(id)
+    if id == 'GPS' then return data.GPS.value end -- Source exists, but its current-value flag is unknown.
+    return originalSource(id)
+  end
+  first.monitor:sample(true)
+  assert(first.monitor.api and first.monitor.sources.voltage.state == 'valid')
+  title, status, source, tip, sourceLabel = checks.check(3, first.monitor, nil, config)
+  assert(title == 'GPS-Koordinaten' and status == 'Status unbekannt' and source == 'GPS'
+    and tip == nil and sourceLabel == 'Erkannt:' and not first.monitor.gpsLive)
+  assert(checks.text(status, function(key) return key end, true) == 'Status unknown')
+  getSourceValue = nil
+  first.monitor:sample(true)
+  title, status, source, tip, sourceLabel = checks.check(3, first.monitor, nil, config)
+  assert(status == 'API fehlt' and source == nil and tip == 'EdgeTX-Version prüfen' and sourceLabel == nil)
+  getSourceValue = originalSource
+  first.monitor:sample(true)
   run(EVT_VIRTUAL_ENTER); run(EVT_VIRTUAL_NEXT); run(EVT_VIRTUAL_ENTER)
   assert(drawOf('Nur mit ArduPilot'))
   run(EVT_VIRTUAL_EXIT)

@@ -960,8 +960,10 @@ local function refresh(widget, event, touch)
       end
     else
       local nameWidth, valueWidth = math.floor(inner * 0.25), math.floor(inner * 0.43)
+      local statusRight, statusWidth = left + inner - 8, inner - nameWidth - valueWidth - 8
       text(left + 8, top, 'Sensor', info, nameWidth - 8)
       text(left + nameWidth, top, 'Letzter Wert', info, valueWidth - 8)
+      rightText(statusRight, top, 'Status', info, statusWidth, regularFont)
       if count == 0 then text(left + 8, listTop, 'Keine Sensoren konfiguriert', info, inner - 16) end
       for i = first, math.min(count, first + visible - 1) do
         local entry = m.sensorList[i]
@@ -972,7 +974,7 @@ local function refresh(widget, event, touch)
         local label, confirmed = diagnostics.sensorLabel(m, entry)
         local color = confirmed and info
           or (entry.state == 'valid' or entry.state == 'missing' and diagnostics.isOptional(entry)) and normal or warn
-        rightText(left + inner - 8, y + 4, tr(label), color, inner - nameWidth - valueWidth - 8, regularFont)
+        rightText(statusRight, y + 4, tr(label), color, statusWidth, regularFont)
       end
       if first > 1 then button(left, back - height, half - 2, 'Vorige') end
       if first < last then button(left + half + 2, back - height, inner - half - 2, 'Weitere') end

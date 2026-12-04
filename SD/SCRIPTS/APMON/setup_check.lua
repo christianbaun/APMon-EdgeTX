@@ -61,12 +61,14 @@ local function check(index, monitor, receiver, config)
       elseif monitor.batteryKind == 'cell' then title = 'Zellmittelspannung'
       else tip = 'Menü > Akku: Art prüfen' end
     end
-    if key == 'gps' and state == 'valid' then
-      if monitor.betaflight then
+    if key == 'gps' then
+      if state == 'unknown' then
+        status = 'Status unbekannt'
+      elseif state == 'valid' and monitor.betaflight then
         if monitor.gpsFixLabel ~= 'Bestätigt' then
           status, tip, sourceLabel = 'Nicht bestätigt', 'Kein bestätigter Fix', 'Erkannt:'
         end
-      elseif receiver.status('fix') == 'unreceived' then tip = 'Fixtyp fehlt noch' end
+      elseif state == 'valid' and receiver.status('fix') == 'unreceived' then tip = 'Fixtyp fehlt noch' end
     end
     local def = config.sensors[key]
     local names = def and def.names
