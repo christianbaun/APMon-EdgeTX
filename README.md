@@ -222,7 +222,7 @@ The table lists APMon versions tested on hardware. A dash means no test is docum
 | --- | --- | --- |
 | GX15 (color, 480 × 320) | 1.2.0, 1.5.2 | 1.1.0, 1.2.0 |
 | TX15 (color, 480 × 320) | 1.2.0 | 1.4.1, 1.5.0, 1.5.1, 1.5.2 |
-| TX16S MK3 (color, 800 × 480) | 1.2.0 | 1.5.2 |
+| TX16S MK3 (color, 800 × 480) | 1.2.0, 1.5.2 | 1.5.2 |
 | GX12 (monochrome, 128 × 64) | 1.2.0 | 1.1.0, 1.4.1, 1.5.2 |
 | RadioMaster Zorro (monochrome, 128 × 64) | 1.0.0 | — |
 | Boxer (monochrome, 128 × 64) | — | 1.5.2 |
@@ -608,9 +608,9 @@ The HUD is not a primary flight instrument.
 
 [GX15 HUD with the model nearly level](images/screenshots/apmon-color-gx15-hud-level-en-v1.0.0-2026-11-23-111005.png).
 
-| TX16S MK3 with v1.0.0: Level attitude | Tilted horizon |
+| TX16S MK3 with v1.5.2: ArduPilot HUD with 3D fix | Tilted horizon (v1.0.0) |
 | --- | --- |
-| ![TX16S MK3 HUD at level attitude with large telemetry values on both sides](images/screenshots/apmon-color-tx16s-mk3-hud-level-en-v1.0.0-2026-11-23-111709.png) | ![TX16S MK3 HUD on page 2/2 showing a tilted horizon and the age of EKF source set 1](images/screenshots/apmon-color-tx16s-mk3-hud-en-v1.0.0-2026-11-23-111718.png) |
+| ![ArduPilot HUD on the TX16S MK3 with a confirmed 3D fix, eight satellites and EKF source set 1](images/screenshots/apmon-color-tx16s-mk3-hud-ardupilot-3d-fix-en-v1.5.2-2026-12-04-151634.png) | ![TX16S MK3 HUD on page 2/2 showing a tilted horizon and the age of EKF source set 1](images/screenshots/apmon-color-tx16s-mk3-hud-en-v1.0.0-2026-11-23-111718.png) |
 
 ### Radio clock and FC message history
 
@@ -720,9 +720,9 @@ readings are not flight clearance.
 | --- | --- |
 | <img src="images/screenshots/apmon-sw-gx12-diagnostics-en-v0.9.0-2026-11-23-091702.png" width="384" alt="GX12 telemetry diagnostics with Sensors selected"> | <img src="images/screenshots/apmon-sw-gx12-sensors-en-v0.9.0-2026-11-23-091709.png" width="384" alt="Sensor details for FM showing the last valid flight mode, STABILIZE"> |
 
-| TX16S MK3 with v0.9.0: Telemetry diagnostics | Sensor list |
+| TX16S MK3 with ArduPilot (v1.5.2): Telemetry diagnostics | Sensor list |
 | --- | --- |
-| ![TX16S MK3 telemetry diagnostics with Sensors selected](images/screenshots/apmon-color-tx16s-mk3-diagnostics-en-v0.9.0-2026-11-23-092250.png) | ![TX16S MK3 sensor list with nine readings and their validity](images/screenshots/apmon-color-tx16s-mk3-sensors-en-v0.9.0-2026-11-23-092255.png) |
+| ![TX16S MK3 telemetry diagnostics showing valid FC passthrough with no FC text received and the optional Alt sensor missing](images/screenshots/apmon-color-tx16s-mk3-diagnostics-ardupilot-valid-passthrough-no-fc-text-en-v1.5.2-2026-12-04-152327.png) | ![TX16S MK3 sensor list with a Status column and a confirmed GPS fix. Coordinates are masked.](images/screenshots/apmon-color-tx16s-mk3-sensors-ardupilot-3d-fix-redacted-en-v1.5.2-2026-12-04-151650.png) |
 
 [TX16S MK3 diagnostics with a valid FC status and a separate GPS or compass warning](images/screenshots/apmon-color-tx16s-mk3-diagnostics-en-v0.9.0-2026-11-23-092316.png).
 

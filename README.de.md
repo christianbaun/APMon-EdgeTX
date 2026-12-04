@@ -224,7 +224,7 @@ Die Tabelle nennt die auf Hardware getesteten APMon-Versionen. Ein Strich bedeut
 | --- | --- | --- |
 | GX15 (Farbe, 480 × 320) | 1.2.0, 1.5.2 | 1.1.0, 1.2.0 |
 | TX15 (Farbe, 480 × 320) | 1.2.0 | 1.4.1, 1.5.0, 1.5.1, 1.5.2 |
-| TX16S MK3 (Farbe, 800 × 480) | 1.2.0 | 1.5.2 |
+| TX16S MK3 (Farbe, 800 × 480) | 1.2.0, 1.5.2 | 1.5.2 |
 | GX12 (S/W, 128 × 64) | 1.2.0 | 1.1.0, 1.4.1, 1.5.2 |
 | RadioMaster Zorro (S/W, 128 × 64) | 1.0.0 | — |
 | Boxer (S/W, 128 × 64) | — | 1.5.2 |
@@ -625,9 +625,9 @@ ausreicht. Das HUD ist kein primäres Fluginstrument.
 | --- | --- |
 | ![HUD auf der GX15 mit geneigtem Horizont, Seitennummer 2/2 und vergrößerten Telemetriewerten](images/screenshots/apmon-color-gx15-hud-de-v1.0.0-2026-11-23-111021.png) | ![HUD auf der GX15 mit fast waagerechtem Horizont und daneben angeordneten Telemetriewerten](images/screenshots/apmon-color-gx15-hud-level-de-v1.0.0-2026-11-23-111012.png) |
 
-| TX16S MK3 mit v1.0.0: Live-HUD | Eingefrorener Horizont mit HOLD |
+| TX16S MK3 mit v1.5.2: ArduPilot-HUD mit 3D-Fix (Englisch) | Eingefrorener Horizont mit HOLD (v1.0.0) |
 | --- | --- |
-| ![HUD auf der TX16S MK3 mit 16 Grad Nickwinkel und großen Anzeigen für Akku, LQ, GPS und EKF](images/screenshots/apmon-color-tx16s-mk3-hud-de-v1.0.0-2026-11-23-111734.png) | ![HUD auf der TX16S MK3 mit HOLD und einem eingefrorenen waagerechten Horizont](images/screenshots/apmon-color-tx16s-mk3-hud-hold-de-v1.0.0-2026-11-23-111731.png) |
+| ![ArduPilot-HUD auf der TX16S MK3 mit bestätigtem 3D-Fix, acht Satelliten und EKF-Quellensatz 1](images/screenshots/apmon-color-tx16s-mk3-hud-ardupilot-3d-fix-en-v1.5.2-2026-12-04-151634.png) | ![HUD auf der TX16S MK3 mit HOLD und einem eingefrorenen waagerechten Horizont](images/screenshots/apmon-color-tx16s-mk3-hud-hold-de-v1.0.0-2026-11-23-111731.png) |
 
 ### Senderuhr und FC-Meldungsverlauf
 
@@ -742,9 +742,9 @@ konfigurierte Sensoren zählen nicht mit. Die Werte sind keine Flugfreigabe.
 | --- | --- |
 | <img src="images/screenshots/apmon-sw-gx12-diagnostics-de-v0.9.0-2026-11-23-091757.png" width="384" alt="Telemetrie-Diagnose auf der GX12 mit ausgewähltem Eintrag Sensoren"> | <img src="images/screenshots/apmon-sw-gx12-sensors-de-v0.9.0-2026-11-23-091803.png" width="384" alt="Sensordetails für Hdg mit dem letzten gültigen GPS-Kurs von 57 Grad"> |
 
-| TX16S MK3 mit v0.9.0: Telemetrie-Diagnose | Sensorliste |
+| TX16S MK3 mit ArduPilot (v1.5.2): Telemetrie-Diagnose (Englisch) | Sensorliste (Englisch) |
 | --- | --- |
-| ![Telemetrie-Diagnose auf der TX16S MK3 mit ausgewählter Schaltfläche Sensoren](images/screenshots/apmon-color-tx16s-mk3-diagnostics-de-v0.9.0-2026-11-23-092333.png) | ![Sensorliste auf der TX16S MK3 mit neun Werten und ihrem Gültigkeitsstatus](images/screenshots/apmon-color-tx16s-mk3-sensors-de-v0.9.0-2026-11-23-092338.png) |
+| ![Telemetrie-Diagnose auf der TX16S MK3 mit gültigem FC-Passthrough ohne empfangenen FC-Text und fehlendem optionalen Sensor Alt](images/screenshots/apmon-color-tx16s-mk3-diagnostics-ardupilot-valid-passthrough-no-fc-text-en-v1.5.2-2026-12-04-152327.png) | ![Sensorliste auf der TX16S MK3 mit Statusspalte und bestätigtem GPS-Fix. Die Koordinaten sind geschwärzt.](images/screenshots/apmon-color-tx16s-mk3-sensors-ardupilot-3d-fix-redacted-en-v1.5.2-2026-12-04-151650.png) |
 
 [Telemetrie-Diagnose auf der TX16S MK3 mit gültigem FC-Status und separater FC-Warnung](images/screenshots/apmon-color-tx16s-mk3-diagnostics-de-v0.9.0-2026-11-23-092353.png).
 
