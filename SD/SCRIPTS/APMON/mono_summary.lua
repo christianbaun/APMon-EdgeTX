@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/mono_summary.lua
 -- Purpose: Draw the optional SW armed-summary screens on demand.
--- Project version: 1.5.2
--- Updated: 2026-11-22
+-- Project version: 1.6.0
+-- Updated: 2026-12-06
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -40,7 +40,7 @@ return function(view, width, page, text)
     text(57, tr('RTN: Bilanz'))
   elseif phase then
     text(57, tr('ENT: Details'))
-    rightText(right, 57, monoText(phase.partial and 'Unvollständig' or 'Vollständig'), small)
+    rightText(right, 57, monoText(phase.partial and 'Aufz.: teils' or 'Aufz.: vollst.'), small)
   else
     rightText(right, 57, monoText('RTN: Menü'), small)
   end

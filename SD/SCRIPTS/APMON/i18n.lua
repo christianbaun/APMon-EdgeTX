@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/i18n.lua
 -- Purpose: Provide the extensible GUI language registry, translations and fallback rules.
--- Project version: 1.5.2
--- Updated: 2026-12-01
+-- Project version: 1.6.0
+-- Updated: 2026-12-06
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -200,8 +200,10 @@ Höhe rel. max.|Max. rel. alt.
 Akkuverbrauch|Charge used
 Keine Bilanz vorhanden|No summary yet
 Aufzeichnung läuft|Recording
-Vollständig|Complete
-Unvollständig|Incomplete
+Aufzeichnung vollständig|Recording complete
+Aufzeichnung unvollständig|Recording incomplete
+Aufz.: vollst.|Rec.: complete
+Aufz.: teils|Rec.: partial
 Bilanzdetails|Summary details
 RTN: Bilanz|RTN: summary
 Start nicht erfasst|Start not observed
@@ -214,7 +216,8 @@ Kein Beleg für RC-Ausfall|Not proof of RC loss
 Messwerte unvollständig|Incomplete readings
 mAh-Zähler unterbrochen|mAh counter interrupted
 Kein mAh-Verbrauch|Charge used unavailable
-Keine rel. Höhenquelle|No rel. altitude source
+Rel. Höhe: nicht zugew.|Rel. alt.: not mapped
+Rel. Höhe: keine Werte|Rel. alt.: no readings
 Keine Datenlücke erkannt|No data gap detected
 Speicher knapp|Not enough memory
 Werkzeug nicht ladbar|Tool could not be loaded
@@ -247,6 +250,7 @@ Neuere|Newer
 Ältere|Older
 RC-Linkqualität|RC link quality
 APMon: große Zone wählen|APMon: select a large zone
+Zone zu klein|Zone too small
 AKKU / STATUS / GPS|BATTERY / STATUS / GPS
 FLUG|FLIGHT
 Motoren|Motors

@@ -13,9 +13,10 @@ MAVLink mode. The **Betaflight** profile uses standard CRSF sensors exposed
 by EdgeTX. APMon runs from the radio's SD card and does not need a laptop
 or a flight-controller script during use.
 
-Current project version: **1.5.2**, recorded in [VERSION](VERSION).
-This update makes GPS fix status and the arming disclaimer clearer.
-See the [v1.5.2 notes](releases/v1.5.2.md).
+Current project version: **1.6.0**, recorded in [VERSION](VERSION).
+This update clarifies the recording status and relative altitude in the armed summary.
+It also adds an optional compact layout for the COLOR widget.
+See the [v1.6.0 notes](releases/v1.6.0.md).
 
 The GUI supports **English and German**, with English as the default.
 
@@ -70,7 +71,7 @@ and a [sensor reference](https://github.com/christianbaun/APMon-EdgeTX/wiki/Sens
 | Package | Display / interface | Reference radios |
 | --- | --- | --- |
 | [APMon-SW.zip](APMon-SW.zip) | Telemetry script with Overview, Flight and HUD pages for 128 × 64 monochrome displays | RadioMaster GX12, Zorro, Boxer |
-| [APMon-COLOR.zip](APMon-COLOR.zip) | Dashboard widget for color displays (minimum zone 440 × 252) | RadioMaster GX15 and TX15 (480 × 320), TX16S MK3 (800 × 480) |
+| [APMon-COLOR.zip](APMon-COLOR.zip) | Dashboard widget for color displays (standard layout needs 440 × 252, optional compact layout for smaller zones) | RadioMaster GX15 and TX15 (480 × 320), TX16S MK3 (800 × 480) |
 
 **SW** means *Schwarzweiß* (German for monochrome). Choose the package and
 deployment option by **display type**, not radio model: `--display sw` installs
@@ -190,6 +191,7 @@ flight logs. Use a GCS alongside APMon when you need those functions.
 | **APMon** | EdgeTX 2.x on monochrome and color radios, ArduPilot with ELRS in MAVLink mode or Betaflight with ELRS over CRSF | On-radio telemetry, attitude HUD and local diagnostics. FC messages and armed summaries require ArduPilot passthrough. |
 | [FM2M ToolBox](https://fm2m.online/) | EdgeTX or ETHOS color radios, primarily Betaflight and INAV, with compatible CRSF or FrSky S.Port telemetry | On-radio status, telemetry, diagnostics and, depending on the edition and setup, device and VTX configuration |
 | [Yaapu Telemetry Script](https://github.com/yaapu/frskytelemetryscript) | OpenTX, EdgeTX or ETHOS, ArduPilot passthrough over FrSky S.Port, TBS Crossfire or ExpressLRS, depending on setup | On-radio ArduPilot telemetry script and widget for a wider range of radios and telemetry links |
+| [EdgeDeck](https://github.com/ehpankaj/edgedeck) | RadioMaster TX16S, TX16S MK2 or TX16S MK3 with EdgeTX and Betaflight over ELRS/CRSF | Full-screen FPV telemetry dashboard with audio and haptic alerts, per-pack session logs on the SD card, and a QR code for the last saved GPS position |
 | [INAV Lua Telemetry](https://github.com/iNavFlight/OpenTX-Telemetry-Widget) | OpenTX or EdgeTX with INAV and compatible telemetry | On-radio status, battery, GPS and flight data for INAV rather than ArduPilot |
 | [ArduDeck](https://ardudeck.com/) | Cross-platform GCS for ArduPilot and PX4, with an optional EdgeTX HUD | Map-based monitoring, mission and survey planning, parameter management and log analysis |
 | [Mission Planner](https://ardupilot.org/planner/docs/mission-planner-overview.html) by Michael Oborne | Windows GCS for ArduPilot | Vehicle setup and tuning, firmware installation, mission planning and log analysis |
@@ -212,9 +214,9 @@ these services nor exports a flight log.
 ## Compatibility and requirements
 
 APMon targets **EdgeTX 2.x with the Lua LCD API**, not EdgeTX 3.x/LVGL.
-SW is designed for 128 × 64 pixels. COLOR needs a widget zone of at least
-440 × 252 pixels. Other resolutions, key mappings, memory budgets and firmware
-versions require separate testing.
+SW is designed for 128 × 64 pixels. The standard COLOR layout needs a widget
+zone of at least 440 × 252 pixels. Other resolutions, key mappings, memory
+budgets and firmware versions require separate testing.
 
 The table lists APMon versions tested on hardware. A dash means no test is documented.
 
@@ -385,6 +387,14 @@ Do not add an enclosing package directory:
 2. Choose a layout with a large widget zone, at least **440 × 252 pixels**.
 3. Open **Setup widgets**, select the zone and choose **APMon**.
 4. Return to the main view with RTN.
+
+For a smaller zone, add the same **APMon** widget and select **Display →
+Compact** in its EdgeTX widget settings. **Standard** remains the default.
+The compact layout shows battery voltage, RC link quality and flight mode.
+Missing or stale readings show `--`. Open the widget in full screen for the
+normal dashboard, HUD and diagnostics. Returning to the main view restores
+the compact tile. Readability in smaller zones depends on the radio layout
+and fonts.
 
 ### Monochrome display: select the telemetry script
 
@@ -833,7 +843,12 @@ in memory until APMon reloads.
   in your setup. The summary does not fall back to another altitude source
   or estimate ground clearance.
 
-If the summary is **Incomplete**, open **Details** to see why. For example,
+**Recording complete** describes the recorded interval and its expected data,
+not whether every optional metric is available. If relative altitude shows
+`--`, **Details** distinguishes an unmapped source from a mapped source with
+no recorded readings.
+
+If the recording is **incomplete**, open **Details** to see why. For example,
 **FC status missing 2x** means two separate gaps in FC status.
 **Current missing 1x** means the current sensor was unavailable during one
 observed interval. Consecutive missing samples of the same source count

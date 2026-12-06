@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/WIDGETS/APMon/main.lua
 -- Purpose: Render the color dashboard, full-screen project menu and language selection.
--- Project version: 1.5.2
--- Updated: 2026-12-01
+-- Project version: 1.6.0
+-- Updated: 2026-12-06
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -31,7 +31,10 @@ local gpsDetails = module('gps_details')
 local profile = module('fc_profile')
 local batterySetup = module('battery_setup')
 local drawHUD, hudReadings
-local options = { { 'Language', CHOICE, 1, i18n.choices }, { 'Clock', BOOL, 0 } }
+local options = {
+  { 'Language', CHOICE, 1, i18n.choices }, { 'Clock', BOOL, 0 },
+  { 'Display', CHOICE, 1, {'Standard', 'Compact'} },
+}
 local logo
 local function drawLogo(zone, headerHeight)
   if not (Bitmap and Bitmap.open and lcd.drawBitmap) then return end
@@ -192,13 +195,13 @@ local function messageWindow(widget, z, layout)
   local first = math.max(1, index - visible + 1)
   return top, back, first, index, count, math.min(visible, count - first + 1)
 end
+local function closeFullScreen(widget)
+  setView(widget)
+  widget.hud = nil
+  widget.messageDetail, widget.selectedMessage, widget.messageList = nil, nil, nil
+end
 local function handleInput(widget, z, layout, event, touch)
-  if event == nil then
-    setView(widget)
-    widget.hud = nil
-    widget.messageDetail, widget.selectedMessage, widget.messageList = nil, nil, nil
-    return
-  end
+  if event == nil then closeFullScreen(widget); return end
   local enter = event == EVT_VIRTUAL_ENTER
   local exit = event == EVT_VIRTUAL_EXIT
   local tap = event == EVT_TOUCH_TAP and touch
@@ -566,6 +569,43 @@ local function refresh(widget, event, touch)
   end
   widget.uiBetaflight = m.betaflight
   rect(z.x, z.y, z.w, z.h, bg)
+  if event == nil and widget.options and widget.options.Display == 2 then
+    closeFullScreen(widget)
+    local left, right, gap = z.x + 6, z.x + z.w - 6, 8
+    local width = right - left
+    local mode, voltage, lq = m:format('mode'), m:format('voltage'), 'LQ ' .. m:format('lq')
+    if voltage ~= '--' and m.betaflight and m.batteryKind ~= 'pack' then
+      voltage = tr(m:batteryLabel()) .. ' ' .. voltage
+    end
+    local function drawCompact(headerFont, valueFont)
+      local headerFlags, valueFlags = headerFont + CUSTOM_COLOR, valueFont + CUSTOM_COLOR
+      local titleWidth, headerHeight = lcd.sizeText(project.title, headerFlags)
+      local _, valueHeight = lcd.sizeText('Ag', valueFlags)
+      local modeWidth = width - titleWidth - gap
+      local lqWidth = lcd.sizeText(lq, valueFlags)
+      if modeWidth < lcd.sizeText('--', headerFlags) or z.h < headerHeight + valueHeight + 10
+          or lcd.sizeText(voltage, valueFlags) + lqWidth + gap > width then return false end
+      if lcd.sizeText(mode, headerFlags) > modeWidth then
+        local clipped = fit(mode, modeWidth - lcd.sizeText('...', headerFlags), headerFlags)
+        mode = clipped == '' and '--' or clipped .. '...'
+      end
+      local header = headerHeight + 6
+      local y = z.y + header + math.floor((z.h - header - valueHeight) / 2)
+      local mw = lcd.sizeText(mode, headerFlags)
+      rect(z.x, z.y, z.w, header, info)
+      literal(left, z.y + 3, project.title, bg, titleWidth, headerFont)
+      literal(right - mw, z.y + 3, mode, bg, modeWidth, headerFont)
+      literal(left, y, voltage, normal, width - lqWidth - gap, valueFont)
+      literal(right - lqWidth, y, lq, normal, lqWidth, valueFont)
+      return true
+    end
+    if not drawCompact(regularFont, headingFont) and not drawCompact(regularFont, regularFont)
+        and not (TINSIZE and drawCompact(TINSIZE, TINSIZE))
+        and z.h >= select(2, lcd.sizeText('Ag', regularFont + CUSTOM_COLOR)) + 4 then
+      text(z.x + 3, z.y + 2, 'Zone zu klein', warn, z.w - 6)
+    end
+    return
+  end
   if z.w < 440 or z.h < 252 then
     if event == nil then
       setView(widget)
@@ -869,10 +909,16 @@ local function refresh(widget, event, touch)
       text(left, back - layout.step, phase.gaps and 'Kein Beleg für RC-Ausfall'
         or 'Armed-Zeit, nicht Flugzeit', info, inner)
     else
-      text(left, top, phase.partial and 'Unvollständig' or 'Vollständig', phase.partial and warn or info, inner)
+      local status = tr(phase.partial and 'Aufzeichnung unvollständig' or 'Aufzeichnung vollständig')
       local caption = tr('Armed-Zeit, nicht Flugzeit')
-      local captionWidth = lcd.sizeText(caption, regularFont + CUSTOM_COLOR)
-      literal(left + inner - captionWidth, top, caption, info, captionWidth)
+      local font = regularFont
+      local captionWidth = lcd.sizeText(caption, font + CUSTOM_COLOR)
+      if TINSIZE and lcd.sizeText(status, font + CUSTOM_COLOR) + captionWidth + 8 > inner then
+        font = TINSIZE
+        captionWidth = lcd.sizeText(caption, font + CUSTOM_COLOR)
+      end
+      literal(left, top, status, phase.partial and warn or info, inner - captionWidth - 8, font)
+      literal(left + inner - captionWidth, top, caption, info, captionWidth, font)
       local cardTop = top + layout.step
       local stride = math.floor((back - cardTop - 3) / 3)
       local cardHeight = stride - 4

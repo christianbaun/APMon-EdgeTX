@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: tests/check.lua
 -- Purpose: Test sensor handling, passthrough decoding and both UIs with simulated EdgeTX APIs.
--- Project version: 1.5.2
--- Updated: 2026-12-01
+-- Project version: 1.6.0
+-- Updated: 2026-12-06
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -346,10 +346,13 @@ io = sdIO
 colorDisplay, LCD_W, LCD_H = true, 480, 320
 lcd.sizeText = measure
 local widget = loadScript('/WIDGETS/APMon/main.lua')()
-assert(#widget.options == 2 and widget.options[1][1] == 'Language')
+assert(#widget.options == 3 and widget.options[1][1] == 'Language')
 assert(widget.options[1][2] == CHOICE and widget.options[1][3] == 1)
 assert(widget.options[1][4][1] == 'English' and widget.options[1][4][2] == 'Deutsch')
 assert(widget.options[2][1] == 'Clock' and widget.options[2][2] == BOOL and widget.options[2][3] == 0)
+local display = widget.options[3]
+assert(display[1] == 'Display' and display[2] == CHOICE and display[3] == 1
+  and display[4][1] == 'Standard' and display[4][2] == 'Compact')
 data.RxBt, data.Curr = { value = 15.5 }, { value = 0 }
 data['Bat%'], data.Capa, data.RQly = { value = 75 }, { value = 123 }, { value = 99 }
 data.Roll, data.Ptch, data.Yaw = { value = math.pi / 2 }, { value = 0 }, { value = -math.pi / 2 }
@@ -396,6 +399,50 @@ assert(string.find(visible, '|O|', 1, true))
 local function colorFrame(w, event, x, y)
   calls, draws, rectangles, bitmaps = {}, {}, {}, {}
   widget.refresh(w, event, x and {x=x,y=y})
+end
+do
+  local zone = {x=22,y=35,w=180,h=70}
+  local tile = widget.create(zone, {})
+  colorFrame(tile)
+  assert(string.find(table.concat(calls, '|'), 'APMon: select', 1, true) and not drawOf('LQ 99 %'))
+  widget.update(tile, {Display=2, Clock=1})
+  for _, dims in ipairs({{480,320}, {800,480}}) do
+    LCD_W, LCD_H = dims[1], dims[2]
+    colorFrame(tile)
+    local title, mode = assert(drawOf('APMon')), assert(drawOf('STABILIZE'))
+    local volts, lq = assert(drawOf('15.50 V')), assert(drawOf('LQ 99 %'))
+    assert(title.x + title.w < mode.x and volts.x + volts.w < lq.x)
+    assert(title.y + title.h <= volts.y and not drawOf('1/2') and #bitmaps == 0)
+    for _, draw in ipairs(draws) do
+      assert(draw.x >= zone.x and draw.x + draw.w <= zone.x + zone.w)
+      assert(draw.y >= zone.y and draw.y + draw.h <= zone.y + zone.h)
+    end
+  end
+  LCD_W, LCD_H = 480, 320
+  data.RxBt.current, data.RQly.current, data.FM.current = false, false, false
+  now = now + 20
+  colorFrame(tile)
+  assert(drawOf('--') and drawOf('LQ --') and not drawOf('15.50 V') and not drawOf('STABILIZE'))
+  data.RxBt.current, data.RQly.current, data.FM.current = nil, nil, nil
+  now = now + 20
+  local tiny = widget.create({x=50,y=40,w=64,h=22}, {Display=2})
+  colorFrame(tiny)
+  assert(not drawOf('LQ 99 %') and #rectangles == 1)
+  -- The compact layout is left behind on fullscreen entry. Return from the HUD
+  -- to the tile, and entering fullscreen again starts on the normal overview.
+  colorFrame(tile, 0)
+  assert(drawOf('1/2') and drawOf('Flight mode') and not drawOf('LQ 99 %'))
+  colorFrame(tile, EVT_VIRTUAL_NEXT)
+  assert(drawOf('HUD') and drawOf('2/2'))
+  colorFrame(tile, EVT_VIRTUAL_ENTER)
+  assert(drawOf('Telemetry diagnostics'))
+  colorFrame(tile)
+  assert(drawOf('LQ 99 %') and not drawOf('Telemetry diagnostics'))
+  colorFrame(tile, 0)
+  assert(drawOf('1/2'))
+  widget.update(tile, {Display=1})
+  colorFrame(tile)
+  assert(not drawOf('LQ 99 %'))
 end
 do
   local widgetBitmapLoads = bitmapLoads
@@ -1178,6 +1225,31 @@ do
   assert(t.last == done and t.active.gaps == nil)
 end
 
+do
+  local summary = loadScript('/SCRIPTS/APMON/summary_view.lua')()
+  local function altitudeSummary(relativeSource, reportedAltitude, freshAltitude)
+    local tracker = armedSummary.new(relativeSource)
+    local values = {voltage=15, current=1, used=0, gpsaltitude=reportedAltitude, lq=100}
+    local sampled = {voltage={fresh=true}, current={fresh=true}, used={name='Capa',fresh=true},
+      lq={fresh=true}, gpsaltitude={name='GAlt',fresh=freshAltitude}}
+    observe(tracker, 0, 0)
+    observe(tracker, 1, 100)
+    tracker:sample(100, 1, values, sampled)
+    values.used = 2
+    tracker:sample(200, 1, values, sampled)
+    observe(tracker, 0, 300)
+    return tracker.last
+  end
+  local unmapped = altitudeSummary(false, 0, true)
+  assert(not unmapped.partial and summary.rows(unmapped)[5][2] == '--')
+  assert(summary.notes(unmapped)[1] == 'Rel. Höhe: nicht zugew.')
+  local unrecorded = altitudeSummary('GAlt', 0, false)
+  assert(unrecorded.partial and not unrecorded.gaps and summary.rows(unrecorded)[5][2] == '--')
+  assert(summary.notes(unrecorded)[1] == 'Rel. Höhe: keine Werte')
+  local recorded = altitudeSummary('GAlt', 0, true)
+  assert(not recorded.partial and summary.rows(recorded)[5][2] == '0.0 m' and #summary.notes(recorded) == 0)
+end
+
 -- Sweep a real disarm sequence through the SW and COLOR entry points.
 local function reportStatus(value)
   now = now + 100
@@ -1223,19 +1295,20 @@ summarySW.run(EVT_VIRTUAL_ENTER)
 assert(drawOf('Last armed period') and drawOf('Time armed', 10) and drawOf('00:02', 10))
 assert(drawOf('Min. RC LQ', 17) and drawOf('82 %', 17))
 assert(drawOf('14.50 V', 24) and drawOf('22.0 A', 31) and drawOf('--', 38) and drawOf('20 mAh', 45))
-assert(drawOf('ENT: details', 57) and drawOf('Complete', 57)) -- all values and controls on the same screen
+local entDetails, recComplete = assert(drawOf('ENT: details', 57)), assert(drawOf('Rec.: complete', 57))
+assert(entDetails.x + entDetails.w <= recComplete.x)
 summarySW.run(EVT_VIRTUAL_ENTER)
-assert(drawOf('Summary details') and drawOf('No rel. altitude source'))
+assert(drawOf('Summary details') and drawOf('Rel. alt.: not mapped'))
 summarySW.run(EVT_VIRTUAL_EXIT); summarySW.run(EVT_VIRTUAL_EXIT)
 for _ = 1, 3 do summarySW.run(EVT_ROT_RIGHT) end
 summarySW.run(EVT_VIRTUAL_ENTER)
 summarySW.run(EVT_ROT_RIGHT); summarySW.run(EVT_VIRTUAL_ENTER) -- select German
 for _ = 1, 4 do summarySW.run(EVT_ROT_RIGHT) end
 summarySW.run(EVT_VIRTUAL_ENTER)
-assert(drawOf('Letzte Armed-Phase') and drawOf('Armed-Zeit', 10) and drawOf('Vollständig', 57))
+assert(drawOf('Letzte Armed-Phase') and drawOf('Armed-Zeit', 10) and drawOf('Aufz.: vollst.', 57))
 assert(drawOf('RC-LQ min.', 17) and drawOf('82 %', 17))
 
-for _, spec in ipairs({{440,252,1}, {480,320,2}, {800,480,2}}) do
+for _, spec in ipairs({{440,252,1}, {440,252,2}, {480,320,2}, {800,480,2}}) do
   colorDisplay, LCD_W, LCD_H, lcd.sizeText = true, spec[1], spec[2], measure
   local summaryWidget = loadScript('/WIDGETS/APMon/main.lua')()
   local w = summaryWidget.create({x=0,y=0,w=LCD_W,h=LCD_H}, {Language=spec[3]})
@@ -1257,11 +1330,12 @@ for _, spec in ipairs({{440,252,1}, {480,320,2}, {800,480,2}}) do
   assert(drawOf(title, 8) and drawOf('14.50 V') and drawOf('22.0 A'))
   local lq = assert(drawOf(spec[3] == 1 and 'Min. RC LQ' or 'RC-LQ min.'))
   assert(drawOf('82 %').y > lq.y and lq.y == drawOf(spec[3] == 1 and 'Time armed' or 'Armed-Zeit').y)
-  if spec[3] == 1 then
-    assert(drawOf('Complete') and drawOf('00:02') and drawOf('20 mAh'))
-  else
-    assert(drawOf('Unvollständig') and drawOf('Armed-Zeit') and not drawOf('00:02'))
-  end
+  local en = spec[3] == 1
+  local status = assert(drawOf(en and 'Recording complete' or 'Aufzeichnung unvollständig'))
+  local caption = assert(drawOf(en and 'Time armed, not flight time' or 'Armed-Zeit, nicht Flugzeit'))
+  assert(status.x + status.w <= caption.x)
+  if en then assert(drawOf('00:02') and drawOf('20 mAh'))
+  else assert(drawOf('Armed-Zeit') and not drawOf('00:02')) end
   local details = assert(drawOf('Details'))
   for _, label in ipairs({'82 %', '14.50 V', '22.0 A', '--'}) do
     local drawn = assert(drawOf(label))
@@ -1282,14 +1356,18 @@ do
   local function openSW()
     sw.run(EVT_VIRTUAL_ENTER)
     for _ = 1, 4 do sw.run(EVT_ROT_RIGHT) end
-    sw.run(EVT_VIRTUAL_ENTER); sw.run(EVT_VIRTUAL_ENTER)
+    sw.run(EVT_VIRTUAL_ENTER)
+    local control = drawOf('ENT: details', 57) or drawOf('ENT: Details', 57)
+    local status = drawOf('Rec.: partial', 57) or drawOf('Aufz.: teils', 57)
+    assert(control and status and control.x + control.w <= status.x)
+    sw.run(EVT_VIRTUAL_ENTER)
   end
   openSW()
   assert(drawOf('FC status missing', 10) and drawOf('2x', 10))
   assert(drawOf('Current missing', 26) and drawOf('1x', 26))
   assert(drawOf('Not proof of RC loss', 50) and drawOf('1/2', 57))
   sw.run(EVT_ROT_RIGHT)
-  assert(drawOf('No rel. altitude source', 10) and drawOf('2/2', 57))
+  assert(drawOf('Rel. alt.: not mapped', 10) and drawOf('2/2', 57))
   sw.run(EVT_VIRTUAL_EXIT); sw.run(EVT_VIRTUAL_EXIT); sw.run(EVT_VIRTUAL_EXIT)
   sw.run(EVT_VIRTUAL_ENTER); sw.run(EVT_VIRTUAL_ENTER)
   sw.run(EVT_ROT_RIGHT); sw.run(EVT_VIRTUAL_ENTER); sw.run(EVT_VIRTUAL_EXIT)
@@ -1313,7 +1391,7 @@ do
     local current = assert(drawOf(en and 'Current missing' or 'Stromsensor fehlt'))
     assert(drawOf('2x', fc.y) and drawOf('1x', current.y))
     assert(drawOf(en and 'Not proof of RC loss' or 'Kein Beleg für RC-Ausfall'))
-    assert(drawOf(en and 'No rel. altitude source' or 'Keine rel. Höhenquelle'))
+    assert(drawOf(en and 'Rel. alt.: not mapped' or 'Rel. Höhe: nicht zugew.'))
   end
 end
 -- SW must reach the dashboard without loading either optional view module.
@@ -2393,6 +2471,12 @@ do
   run(0)
   assert(drawOf('ANGLE') and drawOf('14.80 V') and pops == bfPops)
   assert(not first.monitor.gpsLive and not first.monitor.fix)
+  local tile = widget.create({x=15,y=25,w=180,h=70}, {Display=2, Language=2})
+  calls, draws, rectangles, bitmaps = {}, {}, {}, {}
+  widget.refresh(tile)
+  assert(drawOf('ANGLE') and drawOf('14.80 V') and drawOf('LQ 97 %') and pops == bfPops,
+    table.concat(calls, ' | '))
+  assert(not drawOf('ARMED') and not drawOf('DISARMED'))
   run(EVT_VIRTUAL_NEXT)
   assert(drawOf('Pitch: 0.0°') and not drawOf('Pitch: -0.0°'))
   run(EVT_VIRTUAL_PREV)

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- APMon: local Betaflight battery editor shared by SW and COLOR.
--- Project version: 1.5.2
+-- Project version: 1.6.0
 local M = {count=4}
 local nextKind = {unknown='pack', pack='cell', cell='unknown'}
 local kinds = {unknown='Unbekannt', pack='Packspannung vom FC', cell='Zellmittel vom FC'}

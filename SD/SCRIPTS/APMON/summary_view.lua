@@ -2,8 +2,8 @@
 -- APMon - EdgeTX Monitor for ArduPilot
 -- File: SD/SCRIPTS/APMON/summary_view.lua
 -- Purpose: Format the armed summary and its data-gap notes for both displays.
--- Project version: 1.5.2
--- Updated: 2026-11-22
+-- Project version: 1.6.0
+-- Updated: 2026-12-06
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -49,12 +49,13 @@ function M.notes(phase)
     end
   end
   if not phase.started then notes[#notes + 1] = 'Start nicht erfasst' end
-  if phase.voltage == nil or phase.current == nil or (phase.relativeSource and phase.altitude == nil) then
+  if phase.voltage == nil or phase.current == nil then
     notes[#notes + 1] = 'Messwerte unvollständig'
   end
   if phase.counterProblem then notes[#notes + 1] = 'mAh-Zähler unterbrochen'
   elseif phase.used == nil then notes[#notes + 1] = 'Kein mAh-Verbrauch' end
-  if not phase.relativeSource then notes[#notes + 1] = 'Keine rel. Höhenquelle' end
+  if not phase.relativeSource then notes[#notes + 1] = 'Rel. Höhe: nicht zugew.'
+  elseif phase.altitude == nil then notes[#notes + 1] = 'Rel. Höhe: keine Werte' end
   return notes
 end
 return M

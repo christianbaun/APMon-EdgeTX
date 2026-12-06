@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- Local APMon preference, keyed by the EdgeTX model file, not its display name.
--- Project version: 1.5.2
+-- Project version: 1.6.0
 local current, checked = 'ArduPilot', nil
 local battery, batteryModel, batteryChecked
 local detection, detectionModel

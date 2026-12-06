@@ -13,9 +13,10 @@ ExpressLRS im MAVLink-Modus. Das **Betaflight-Profil** liest die normalen
 CRSF-Sensoren, die EdgeTX bereitstellt. APMon läuft von der SD-Karte und
 benötigt zur Laufzeit weder einen Laptop noch ein Skript im Flight Controller.
 
-Der aktuelle Projektstand ist **Version 1.5.2**, siehe [VERSION](VERSION).
-Das Update macht den GPS-Fix und den Hinweis bei der Armsperrenabfrage
-deutlicher. Siehe [Versionsnotizen zu v1.5.2](releases/v1.5.2.md).
+Der aktuelle Projektstand ist **Version 1.6.0**, siehe [VERSION](VERSION).
+Das Update erklärt in der Armed-Bilanz den Aufzeichnungsstatus und die relative Höhe klarer.
+Für das COLOR-Widget gibt es außerdem eine optionale Kompaktansicht.
+Siehe [Versionsnotizen zu v1.6.0](releases/v1.6.0.md).
 
 Die GUI unterstützt **Englisch und Deutsch**. Englisch ist die Standardsprache.
 
@@ -70,7 +71,7 @@ und eine [Sensorreferenz](https://github.com/christianbaun/APMon-EdgeTX/wiki/Sen
 | Paket | Display / Oberfläche | Referenzsender |
 | --- | --- | --- |
 | [APMon-SW.zip](APMon-SW.zip) | Telemetrieskript mit Übersicht, Flugwerten und HUD für Schwarzweißdisplays (128 × 64 Pixel) | RadioMaster GX12, Zorro und Boxer |
-| [APMon-COLOR.zip](APMon-COLOR.zip) | Dashboard-Widget für Farbdisplays (Widget-Zone mindestens 440 × 252 Pixel) | RadioMaster GX15 und TX15 (480 × 320), TX16S MK3 (800 × 480) |
+| [APMon-COLOR.zip](APMon-COLOR.zip) | Dashboard-Widget für Farbdisplays (Standardansicht ab 440 × 252 Pixeln, optionale Kompaktansicht für kleinere Zonen) | RadioMaster GX15 und TX15 (480 × 320), TX16S MK3 (800 × 480) |
 
 **SW** steht für *Schwarzweiß*. Paket und Deployment-Option richten sich nach
 dem **Displaytyp**, nicht nach dem Sendernamen: `--display sw` installiert das
@@ -191,6 +192,7 @@ wertet keine Fluglogs aus. Für diese Aufgaben ergänzt eine GCS APMon.
 | **APMon** | EdgeTX 2.x auf SW- und Farbsendern, ArduPilot mit ELRS im MAVLink-Modus oder Betaflight mit ELRS über CRSF | Telemetrie, Lage-HUD und lokale Diagnose am Sender. FC-Meldungen und Armed-Bilanz erfordern ArduPilot-Passthrough. |
 | [FM2M ToolBox](https://fm2m.online/) | EdgeTX- oder ETHOS-Farbsender, vor allem Betaflight und INAV mit kompatibler CRSF- oder FrSky-S.Port-Telemetrie | Status, Telemetrie und Diagnose am Sender, je nach Edition und Aufbau auch Geräte- und VTX-Konfiguration |
 | [Yaapu Telemetry Script](https://github.com/yaapu/frskytelemetryscript) | OpenTX, EdgeTX oder ETHOS, ArduPilot-Passthrough je nach Aufbau über FrSky S.Port, TBS Crossfire oder ExpressLRS | ArduPilot-Telemetrie als Skript oder Widget für mehr Sender und Telemetrieverbindungen |
+| [EdgeDeck](https://github.com/ehpankaj/edgedeck) | RadioMaster TX16S, TX16S MK2 oder TX16S MK3 mit EdgeTX und Betaflight über ELRS/CRSF | FPV-Telemetrie im Vollbild mit Ton- und Vibrationswarnungen, Protokollen pro Akku auf der SD-Karte und QR-Code für die zuletzt gespeicherte GPS-Position |
 | [INAV Lua Telemetry](https://github.com/iNavFlight/OpenTX-Telemetry-Widget) | OpenTX oder EdgeTX mit INAV und kompatibler Telemetrie | Status, Akku, GPS und Flugdaten direkt am Sender für INAV statt ArduPilot |
 | [ArduDeck](https://ardudeck.com/) | Plattformübergreifende GCS für ArduPilot und PX4 mit optionalem EdgeTX-HUD | Kartenbasierte Überwachung, Missions- und Vermessungsplanung, Parameterverwaltung und Log-Auswertung |
 | [Mission Planner](https://ardupilot.org/planner/docs/mission-planner-overview.html) von Michael Oborne | Windows-GCS für ArduPilot | Einrichtung und Abstimmung, Firmware-Installation, Missionsplanung und Log-Auswertung |
@@ -214,7 +216,8 @@ diesen Diensten hoch und exportiert keine Fluglogs.
 
 Zielplattform ist **EdgeTX 2.x mit Lua-LCD-API**. Eine Oberfläche für
 EdgeTX 3.x/LVGL ist nicht enthalten. SW ist für 128 × 64 Pixel ausgelegt.
-COLOR benötigt eine Widget-Zone von mindestens 440 × 252 Pixeln. Andere
+Die COLOR-Standardansicht benötigt eine Widget-Zone von mindestens
+440 × 252 Pixeln. Andere
 Auflösungen, Tastenbelegungen, Speicherbudgets und Firmwarestände müssen
 separat geprüft werden.
 
@@ -392,11 +395,18 @@ WIDGETS/                   # nur im COLOR-Paket
 
 1. In der Hauptansicht das EdgeTX-Menü öffnen und **Screen settings /
    Bildschirmeinstellungen** auswählen.
-2. Ein Layout mit einer großen Zone wählen. APMon benötigt mindestens
+2. Ein Layout mit einer großen Zone wählen. Die Standardansicht benötigt mindestens
    **440 × 252 Pixel**.
 3. **Setup widgets / Widgets einrichten** öffnen, die Zone auswählen und
    **APMon** hinzufügen.
 4. Mit RTN zur Hauptansicht zurückkehren.
+
+Für eine kleinere Zone dasselbe **APMon**-Widget hinzufügen und in den
+EdgeTX-Widget-Einstellungen **Display → Compact** wählen. **Standard** bleibt
+die Voreinstellung. Die Kachel zeigt Akkuspannung, RC-Linkqualität und Flugmodus.
+Fehlende oder veraltete Werte erscheinen als `--`. Im Vollbild stehen wie gewohnt
+Übersicht, HUD und Diagnose zur Verfügung. Beim Zurückgehen erscheint wieder
+die Kachel. Wie gut kleine Zonen lesbar sind, hängt von Senderlayout und Schriftgrößen ab.
 
 ### Schwarzweißdisplay (SW): Telemetrieskript auswählen
 
@@ -861,7 +871,12 @@ nicht automatisch. Die Bilanz bleibt bis zum Neuladen von APMon im Speicher.
   **relativ zu Home** für dieses Setup geprüft ist. Die Bilanz verwendet
   keine andere Höhenquelle als Ersatz und schätzt keinen Bodenabstand.
 
-Bei **Unvollständig** zeigt **Details**, warum Werte fehlen. Beispielsweise
+**Aufzeichnung vollständig** bezieht sich auf den aufgezeichneten Zeitraum
+und die erwarteten Daten, nicht auf die Verfügbarkeit aller optionalen Werte.
+Steht bei der relativen Höhe `--`, unterscheidet **Details** zwischen einer
+nicht zugeordneten Quelle und einer zugeordneten Quelle ohne aufgezeichnete Werte.
+
+Bei **Aufzeichnung unvollständig** zeigt **Details**, warum Werte fehlen. Beispielsweise
 bedeutet **FC-Status fehlt 2x**, dass der FC-Status zweimal unterbrochen war.
 **Stromsensor fehlt 1x** kennzeichnet einen Zeitraum, in dem der Stromsensor
 nicht verfügbar war. Aufeinanderfolgende Ausfälle derselben Quelle zählen

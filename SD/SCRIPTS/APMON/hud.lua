@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 -- APMon: project recent attitude onto a clipped wireframe horizon.
--- Project version: 1.5.2
+-- Project version: 1.6.0
 local function clip(lo, hi, point, direction, first, last)
   if math.abs(direction) < 0.00001 then
     if point >= first and point <= last then return lo, hi end
