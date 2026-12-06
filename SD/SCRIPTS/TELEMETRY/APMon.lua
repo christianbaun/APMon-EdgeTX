@@ -588,7 +588,12 @@ local function run(event)
     menuOption(width, 11, tr('Firmware erkennen'), sensorIndex == 1)
     menuOption(width, 20, 'ArduPilot' .. (monitor.betaflight and '' or ' *'), sensorIndex == 2)
     menuOption(width, 29, 'Betaflight' .. (monitor.betaflight and ' *' or ''), sensorIndex == 3)
-    if firmwareResult then
+    if firmwareResult and firmwareResult.apStatusOnly then
+      text(39, tr('AP-Status empfangen'))
+      text(47, tr('Firmware unbestätigt'))
+      text(55, tr('Profil unverändert'))
+      return 0
+    elseif firmwareResult then
       text(39, tr(firmwareResult.title) .. (firmwareResult.suffix and ' ' .. firmwareResult.suffix or ''))
       text(47, tr(firmwareResult.detail))
     elseif saveError then text(40, tr(saveError), true) end

@@ -32,6 +32,9 @@ local function firmwareResult()
   elseif detection.method == 'passthrough' and name == 'ArduPilot' then
     value = value .. ' / ' .. tr('ArduPilot-Kennung per Passthrough')
   end
+  if detection.state == 'unknown' and detection.apStatusOnly then
+    value = value .. ' / ' .. tr('ArduPilot-Statuspaket empfangen')
+  end
   if detection.state ~= 'saved' and detection.state ~= 'notSaved' then
     value = value .. ' / ' .. tr('Profil bleibt unverändert')
   end

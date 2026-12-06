@@ -441,8 +441,10 @@ passthrough. A supported, unambiguous result is saved for the active EdgeTX
 model. If the link does not return an identity, reports a different
 firmware, or gives conflicting evidence, APMon keeps the previous setting.
 An ArduPilot MAVLink setup may not forward a version message during the
-short check. On the GX15 with APMon 1.5.2, FC status and messages were
-available even though detection was inconclusive. Keep or select the known
+short check. If APMon receives ArduPilot status packets but cannot confirm
+the identity, it reports the packets separately and leaves the profile
+unchanged. On the GX15 with APMon 1.5.2, FC status and messages were available
+even though detection was inconclusive. Keep or select the known
 profile manually. Normal monitoring remains passive. Detection does not write
 any FC settings.
 [GX15: detection inconclusive, profile unchanged](images/screenshots/apmon-color-gx15-firmware-detect-ardupilot-inconclusive-en-v1.5.2-2026-12-01-160613.png) ·

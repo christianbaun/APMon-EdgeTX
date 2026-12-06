@@ -457,8 +457,10 @@ ArduPilot-Versionsmeldung zusammen mit dem FC-Status aus Passthrough.
 Ein eindeutiges, unterstütztes Ergebnis wird für das aktive EdgeTX-Modell
 gespeichert. Ohne Kennung, bei anderer Firmware oder widersprüchlichen
 Daten bleibt die bisherige Auswahl erhalten. Über MAVLink kann während
-der kurzen Abfrage die Versionsmeldung ausbleiben. Auf der GX15 mit APMon
-1.5.2 kamen FC-Status und Meldungen an, obwohl die Erkennung uneindeutig
+der kurzen Abfrage die Versionsmeldung ausbleiben. Empfängt APMon
+ArduPilot-Statuspakete, kann die Firmware aber nicht bestätigen, meldet es
+den Empfang separat und lässt das Profil unverändert. Auf der GX15 mit
+APMon 1.5.2 kamen FC-Status und Meldungen an, obwohl die Erkennung uneindeutig
 blieb. Das bekannte Profil beibehalten oder manuell wählen. Die normale
 Überwachung bleibt passiv. APMon ändert keine FC-Einstellungen.
 [GX15: nicht eindeutig erkannt, Profil unverändert](images/screenshots/apmon-color-gx15-firmware-detect-ardupilot-inconclusive-de-v1.5.2-2026-12-01-160701.png) ·

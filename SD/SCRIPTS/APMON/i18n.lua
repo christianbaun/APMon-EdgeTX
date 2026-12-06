@@ -34,6 +34,10 @@ Profil gespeichert|Profile saved
 Profil bleibt unverändert|Profile unchanged
 Widersprüchliche Kennung|Conflicting identity
 Nicht eindeutig erkannt|Not identified
+ArduPilot-Statuspaket empfangen|ArduPilot status packet received
+AP-Status empfangen|AP status received
+Firmware unbestätigt|Firmware unconfirmed
+Profil unverändert|Profile unchanged
 Abfrage nicht verfügbar|Query unavailable
 Abgebrochen|Cancelled
 Armsperren|Arming blocks

@@ -1118,8 +1118,12 @@ local function refresh(widget, event, touch)
     elseif widget.view == 'profile' then
       local result = widget.firmwareResult
       if result then
-        local y = z.h - 2 * layout.step - 8
+        local y = z.h - (result.apStatusOnly and 3 or 2) * layout.step - 8
         literal(left, y, tr(result.title) .. (result.suffix and ' ' .. result.suffix or ''), info, inner)
+        if result.apStatusOnly then
+          y = y + layout.step
+          text(left, y, 'ArduPilot-Statuspaket empfangen', normal, inner)
+        end
         text(left, y + layout.step, result.detail, result.state == 'saved' and normal or warn, inner)
       elseif widget.profileError then
         text(left, z.h - layout.smallHeight - 8, 'Profil nicht gespeichert', warn, inner)

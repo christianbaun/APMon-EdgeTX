@@ -1810,6 +1810,8 @@ do
     'ArduPilot / Profil gespeichert / ArduPilot-Kennung per Passthrough')
   detectionReport({state='notSaved',name='Betaflight',method='msp',id='BTFL'},
     'Betaflight / Profil nicht gespeichert / MSP: BTFL')
+  detectionReport({state='unknown',apStatusOnly=true},
+    'Nicht eindeutig erkannt / ArduPilot-Statuspaket empfangen / Profil bleibt unverändert')
   detectionReport({state='unsupported',method='msp',id='INAV\nnot a field'},
     'Firmware nicht unterstützt / Profil bleibt unverändert\n')
   assert(not has('not a field') and not has('MSP:'))
@@ -2012,7 +2014,7 @@ do
   local function reply(id)
     return {0xEA,0xC8,0x30,4,2,string.byte(id,1,4)}
   end
-  local function verify(frames, expected, target, option)
+  local function verify(frames, expected, target, option, apStatusOnly)
     local rx = loadScript('/SCRIPTS/APMON/pass.lua')(4)
     local active, filename, writes, pushes = 'ArduPilot', 'model01.yml', 0, 0
     local prefs = {
@@ -2025,7 +2027,7 @@ do
         return true
       end,
     }
-    local fifo = option == 'queued' and {{0x7B, reply('BTFL')}} or {}
+    local fifo = option == 'queued' and {{0x7B, reply('BTFL')}, {0x80,single(0x5001,0)}} or {}
     crossfireTelemetryPop = function()
       local row = table.remove(fifo, 1)
       if row then return row[1], row[2] end
@@ -2053,6 +2055,7 @@ do
     end
     assert(result and result.state == expected, result and result.state or 'no result')
     assert(result.name == target)
+    assert((result.apStatusOnly == true) == (apStatusOnly == true))
     assert(writes == (expected == 'saved' and 1 or 0))
     assert(active == (expected == 'saved' and target or 'ArduPilot'))
     if expected == 'unsupported' then assert(result.id == 'INAV') end
@@ -2067,7 +2070,7 @@ do
   wrong[5], errorReply[3], wrongAddress[2] = 3, 0xB0, 0xEC
   verify({{0x7B,wrong},{0x7B,errorReply},{0x7B,wrongAddress}}, 'unknown')
   verify({}, 'unknown', nil, 'queued')
-  verify({{0x80,single(0x5001,0)}, {0x80,message('Using EKF Source Set 2')}}, 'unknown')
+  verify({{0x80,single(0x5001,0)}, {0x80,message('Using EKF Source Set 2')}}, 'unknown', nil, nil, true)
   verify({{0x80,message('ArduCopter V4.5.7')}}, 'unknown')
   verify({{0x80,message('ArduCopter V4.5.7')}, {0x80,single(0x5001,0)}}, 'saved', 'ArduPilot')
   verify({{0x7B,reply('BTFL')}, {0x80,message('ArduCopter V4.5.7')}, {0x80,single(0x5001,0)}}, 'conflict')
@@ -2376,10 +2379,12 @@ do
   prefs.rememberDetection(modelFile, {state='saved',name='Betaflight',method='msp',id='BTFL',raw='discard'})
   assert(prefs.getDetection().id == 'BTFL' and prefs.getDetection().raw == nil and next(fs) == nil)
   assert(not other.getDetection())
+  prefs.rememberDetection(modelFile, {state='unknown',apStatusOnly=true,raw='discard'})
+  assert(prefs.getDetection().apStatusOnly and prefs.getDetection().raw == nil and next(fs) == nil)
   local lastModel = modelFile
   modelFile = 'model02.yml'
   prefs.get(now) -- discard on switch even without opening the report
-  prefs.rememberDetection(lastModel, {state='unknown'})
+  prefs.rememberDetection(lastModel, {state='unknown',apStatusOnly=true})
   assert(not prefs.getDetection())
   modelFile = lastModel
   assert(not prefs.getDetection())

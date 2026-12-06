@@ -631,6 +631,21 @@ expect('Profile unchanged', 'Profil bleibt unverändert')
 expect('Betaflight *')
 assert(sd[profilePath] == 'bf\n')
 detect('Betaflight')
+tick(20)
+tick(20, packet(0x5001, 0))
+tick(360)
+if color then
+  expect('Not identified', 'Nicht eindeutig erkannt')
+  expect('ArduPilot status packet received', 'ArduPilot-Statuspaket empfangen')
+else
+  expect('AP status received', 'AP-Status empfangen')
+  expect('Firmware unconfirmed', 'Firmware unbestätigt')
+end
+expect('Profile unchanged', color and 'Profil bleibt unverändert' or 'Profil unverändert')
+expect('Betaflight *')
+assert(sd[profilePath] == 'bf\n')
+frame('Status packets alone do not identify the firmware', 'Statuspakete allein bestätigen die Firmware nicht')
+detect('Betaflight')
 local previousQueries = queries
 if color then tap('Cancel', 'Abbrechen') else render(exit) end
 expect('Cancelled', 'Abgebrochen')

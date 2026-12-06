@@ -41,7 +41,7 @@ local function readAP(p)
     if apNames[name] then apBanner = true end
   end
 end
-local function finish(result, name, id)
+local function finish(result, name, id, apStatusOnly)
   receiver.releaseProbe(probe)
   local title = name and 'Erkannt:' or (result == 'unsupported' and 'Fremde Kennung:'
     or result == 'conflict' and 'Widersprüchliche Kennung'
@@ -50,7 +50,7 @@ local function finish(result, name, id)
   local detail = result == 'saved' and 'Profil gespeichert'
     or result == 'notSaved' and 'Profil nicht gespeichert' or 'Profil bleibt unverändert'
   local outcome = {state=result, name=name, id=id, title=title, detail=detail, suffix=name or id,
-    method=id and 'msp' or name and 'passthrough' or nil}
+    method=id and 'msp' or name and 'passthrough' or nil, apStatusOnly=apStatusOnly}
   if profile.rememberDetection then profile.rememberDetection(filename, outcome) end
   return outcome
 end
@@ -58,7 +58,11 @@ local function decide()
   local ap = apBanner and apStatus
   if conflicting or (ap and msId and msId ~= 'ARDU') then return finish('conflict') end
   local name = msId == 'BTFL' and 'Betaflight' or (msId == 'ARDU' or ap) and 'ArduPilot' or nil
-  if not name then return finish(msId and 'unsupported' or 'unknown', nil, msId) end
+  if not name then
+    -- Status packets alone are evidence of telemetry, not firmware identity.
+    if msId then return finish('unsupported', nil, msId) end
+    return finish('unknown', nil, nil, apStatus == true)
+  end
   -- The model file is checked again in step before persisting anything.
   if not profile.set(name, getTime()) then return finish('notSaved', name, msId) end
   return finish('saved', name, msId)

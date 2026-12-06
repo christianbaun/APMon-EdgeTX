@@ -43,7 +43,8 @@ local function rememberDetection(filename, result)
   if not filename or filename ~= modelFilename() then return end
   detectionModel = filename
   -- Deliberately keep only status metadata, never FC text or raw frames.
-  detection = {state=result.state, name=result.name, id=result.id, method=result.method}
+  detection = {state=result.state, name=result.name, id=result.id, method=result.method,
+    apStatusOnly=result.state == 'unknown' and result.apStatusOnly == true}
 end
 local function getDetection()
   if detection and modelFilename() ~= detectionModel then detection, detectionModel = nil, nil end
