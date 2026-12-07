@@ -419,11 +419,36 @@ do
     end
   end
   LCD_W, LCD_H = 480, 320
+  local halfZone = {x=240,y=54,w=214,h=224}
+  local halfTile = widget.create(halfZone, {Display=2})
+  colorFrame(halfTile)
+  local function card(label, value, index)
+    local heading, content = assert(drawOf(label)), assert(drawOf(value))
+    local box = rectangles[index + 2]
+    assert(heading.x == content.x and heading.y + heading.h <= content.y)
+    assert(content.x + content.w <= box.x + box.w and content.y + content.h <= box.y + box.h)
+  end
+  card('Battery', '15.50 V', 1)
+  card('LQ', '99 %', 2)
+  card('Curr.', '0.00 A', 3)
+  card('Used', '123 mAh', 4)
+  assert(drawOf('STABILIZE') and #rectangles == 6 and not drawOf('LQ 99 %'))
+  for _, r in ipairs(rectangles) do
+    assert(r.x >= halfZone.x and r.x + r.w <= halfZone.x + halfZone.w)
+    assert(r.y >= halfZone.y and r.y + r.h <= halfZone.y + halfZone.h)
+  end
+  local quarter = widget.create({x=26,y=54,w=214,h=112}, {Display=2})
+  colorFrame(quarter)
+  assert(drawOf('15.50 V') and drawOf('LQ 99 %') and #rectangles == 2 and not drawOf('123 mAh'))
   data.RxBt.current, data.RQly.current, data.FM.current = false, false, false
+  data.Curr.current, data.Capa.current = false, false
   now = now + 20
   colorFrame(tile)
   assert(drawOf('--') and drawOf('LQ --') and not drawOf('15.50 V') and not drawOf('STABILIZE'))
+  colorFrame(halfTile)
+  assert(#rectangles == 6 and drawOf('--') and not drawOf('0.00 A') and not drawOf('123 mAh'))
   data.RxBt.current, data.RQly.current, data.FM.current = nil, nil, nil
+  data.Curr.current, data.Capa.current = nil, nil
   now = now + 20
   local tiny = widget.create({x=50,y=40,w=64,h=22}, {Display=2})
   colorFrame(tiny)
@@ -1243,9 +1268,13 @@ do
   local unmapped = altitudeSummary(false, 0, true)
   assert(not unmapped.partial and summary.rows(unmapped)[5][2] == '--')
   assert(summary.notes(unmapped)[1] == 'Rel. Höhe: nicht zugew.')
+  local notes, altitudeNote = summary.notes(unmapped, true)
+  assert(#notes == 0 and altitudeNote == 'Relative Höhe: keine Quelle zugeordnet')
   local unrecorded = altitudeSummary('GAlt', 0, false)
   assert(unrecorded.partial and not unrecorded.gaps and summary.rows(unrecorded)[5][2] == '--')
   assert(summary.notes(unrecorded)[1] == 'Rel. Höhe: keine Werte')
+  notes, altitudeNote = summary.notes(unrecorded, true)
+  assert(#notes == 0 and altitudeNote == 'Relative Höhe: keine Werte aufgezeichnet')
   local recorded = altitudeSummary('GAlt', 0, true)
   assert(not recorded.partial and summary.rows(recorded)[5][2] == '0.0 m' and #summary.notes(recorded) == 0)
 end
@@ -1390,8 +1419,10 @@ do
     local fc = assert(drawOf(en and 'FC status missing' or 'FC-Status fehlt'))
     local current = assert(drawOf(en and 'Current missing' or 'Stromsensor fehlt'))
     assert(drawOf('2x', fc.y) and drawOf('1x', current.y))
-    assert(drawOf(en and 'Not proof of RC loss' or 'Kein Beleg für RC-Ausfall'))
-    assert(drawOf(en and 'Rel. alt.: not mapped' or 'Rel. Höhe: nicht zugew.'))
+    local footer = assert(drawOf(en and 'Not proof of RC loss' or 'Kein Beleg für RC-Ausfall'))
+    local altitude = assert(drawOf(en and 'Relative altitude: no source configured'
+      or 'Relative Höhe: keine Quelle zugeordnet'))
+    assert(altitude.y > current.y and altitude.y + altitude.h <= footer.y)
   end
 end
 -- SW must reach the dashboard without loading either optional view module.

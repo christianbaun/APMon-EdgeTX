@@ -223,9 +223,9 @@ The table lists APMon versions tested on hardware. A dash means no test is docum
 | Radio (display type, resolution) | ArduPilot over MAVLink | Betaflight over CRSF |
 | --- | --- | --- |
 | GX15 (color, 480 × 320) | 1.2.0, 1.5.2 | 1.1.0, 1.2.0 |
-| TX15 (color, 480 × 320) | 1.2.0 | 1.4.1, 1.5.0, 1.5.1, 1.5.2 |
-| TX16S MK3 (color, 800 × 480) | 1.2.0, 1.5.2 | 1.5.2 |
-| GX12 (monochrome, 128 × 64) | 1.2.0 | 1.1.0, 1.4.1, 1.5.2 |
+| TX15 (color, 480 × 320) | 1.2.0 | 1.4.1, 1.5.0, 1.5.1, 1.5.2, 1.6.0 |
+| TX16S MK3 (color, 800 × 480) | 1.2.0, 1.5.2, 1.6.0 | 1.5.2 |
+| GX12 (monochrome, 128 × 64) | 1.2.0, 1.6.0 | 1.1.0, 1.4.1, 1.5.2 |
 | RadioMaster Zorro (monochrome, 128 × 64) | 1.0.0 | — |
 | Boxer (monochrome, 128 × 64) | — | 1.5.2 |
 | Other radios (varies by model) | — | — |
@@ -390,7 +390,9 @@ Do not add an enclosing package directory:
 
 For a smaller zone, add the same **APMon** widget and select **Display →
 Compact** in its EdgeTX widget settings. **Standard** remains the default.
-The compact layout shows battery voltage, RC link quality and flight mode.
+Small tiles show battery voltage, RC link quality and flight mode. Taller
+tiles with enough space add separate cards for current and consumed mAh.
+See the [quarter- and half-screen tiles side by side on the TX15](images/screenshots/apmon-color-tx15-compact-tiles-betaflight-quarter-and-half-four-cards-en-v1.6.0-2026-12-07-104540.png).
 Missing or stale readings show `--`. Open the widget in full screen for the
 normal dashboard, HUD and diagnostics. Returning to the main view restores
 the compact tile. Readability in smaller zones depends on the radio layout
@@ -443,11 +445,11 @@ firmware, or gives conflicting evidence, APMon keeps the previous setting.
 An ArduPilot MAVLink setup may not forward a version message during the
 short check. If APMon receives ArduPilot status packets but cannot confirm
 the identity, it reports the packets separately and leaves the profile
-unchanged. On the GX15 with APMon 1.5.2, FC status and messages were available
-even though detection was inconclusive. Keep or select the known
+unchanged. In the GX12 test with APMon 1.6.0, ArduPilot status packets arrived
+while the Betaflight profile was still selected. Keep or select the known
 profile manually. Normal monitoring remains passive. Detection does not write
 any FC settings.
-[GX15: detection inconclusive, profile unchanged](images/screenshots/apmon-color-gx15-firmware-detect-ardupilot-inconclusive-en-v1.5.2-2026-12-01-160613.png) ·
+[GX12: status received, firmware unconfirmed, profile unchanged](images/screenshots/apmon-sw-gx12-firmware-detect-ardupilot-status-only-profile-unchanged-en-v1.6.0-2026-12-07-111705.png) ·
 [TX15: Betaflight detected, profile saved](images/screenshots/apmon-color-tx15-fc-profile-betaflight-detected-en-v1.5.0-2026-12-01-124227.png).
 
 ### Automated deployment on Linux
@@ -522,7 +524,13 @@ The importer reads BMP and PNG files and writes PNGs such as
 It uses the EdgeTX filename timestamp, or local file modification time for
 renamed captures. Images keep their native size unless `--scale` is given.
 Identical imports are skipped. Different captures with the same name get
-a numeric suffix. The SD card and existing README screenshots are untouched.
+a numeric suffix. The SD card is unchanged by default.
+
+Add **`--erase-screenshots-on-radio`** to an `--apply` command to delete the
+selected originals from `SCREENSHOTS` after all local copies have been checked.
+This includes matching copies from an earlier import. Use `--file NAME` to
+limit what can be deleted. If conversion, writing or verification fails, the
+script does not start deleting.
 
 ## Operation
 
@@ -874,9 +882,9 @@ and [GX15](images/screenshots/apmon-color-gx15-summary-en-v0.7.0-2026-11-22-1931
 | --- | --- |
 | ![Complete armed summary on the GX15 showing seven seconds armed](images/screenshots/apmon-color-gx15-summary-en-v0.7.0-2026-11-22-193121.png) | ![Summary details without recorded gaps or a configured relative altitude source](images/screenshots/apmon-color-gx15-summary-details-en-v0.7.0-2026-11-22-193123.png) |
 
-| TX16S MK3 with v0.7.0: Complete summary | Details for the same period |
+| TX16S MK3 with v1.6.0: Recording complete | Details for the same period |
 | --- | --- |
-| ![Complete armed summary on the TX16S MK3 showing five seconds armed](images/screenshots/apmon-color-tx16s-mk3-summary-en-v0.7.0-2026-11-22-192251.png) | ![Summary details showing no relative altitude source and no recorded gaps](images/screenshots/apmon-color-tx16s-mk3-summary-details-en-v0.7.0-2026-11-22-192254.png) |
+| ![Complete recording on the TX16S MK3 showing 1 minute 48 seconds armed and a dash for maximum relative altitude](images/screenshots/apmon-color-tx16s-mk3-summary-ardupilot-recording-complete-en-v1.6.0-2026-12-07-101647.png) | ![Summary details explaining that no relative altitude source was mapped](images/screenshots/apmon-color-tx16s-mk3-summary-details-ardupilot-relative-altitude-not-mapped-en-v1.6.0-2026-12-07-101653.png) |
 
 ## Sensor configuration
 

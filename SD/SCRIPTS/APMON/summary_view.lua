@@ -3,7 +3,7 @@
 -- File: SD/SCRIPTS/APMON/summary_view.lua
 -- Purpose: Format the armed summary and its data-gap notes for both displays.
 -- Project version: 1.6.0
--- Updated: 2026-12-06
+-- Updated: 2026-12-07
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -35,7 +35,7 @@ function M.rows(phase)
   }
 end
 
-function M.notes(phase)
+function M.notes(phase, separateAltitude)
   local notes = {}
   if phase.gaps then
     -- Same order as the counters in armed_summary.lua.
@@ -54,8 +54,13 @@ function M.notes(phase)
   end
   if phase.counterProblem then notes[#notes + 1] = 'mAh-Zähler unterbrochen'
   elseif phase.used == nil then notes[#notes + 1] = 'Kein mAh-Verbrauch' end
-  if not phase.relativeSource then notes[#notes + 1] = 'Rel. Höhe: nicht zugew.'
-  elseif phase.altitude == nil then notes[#notes + 1] = 'Rel. Höhe: keine Werte' end
+  if not phase.relativeSource then
+    if separateAltitude then return notes, 'Relative Höhe: keine Quelle zugeordnet' end
+    notes[#notes + 1] = 'Rel. Höhe: nicht zugew.'
+  elseif phase.altitude == nil then
+    if separateAltitude then return notes, 'Relative Höhe: keine Werte aufgezeichnet' end
+    notes[#notes + 1] = 'Rel. Höhe: keine Werte'
+  end
   return notes
 end
 return M

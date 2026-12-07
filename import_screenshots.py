@@ -1,9 +1,9 @@
 # =============================================================================
 # APMon - EdgeTX Monitor for ArduPilot
 # File: import_screenshots.py
-# Purpose: Import and label EdgeTX SD-card screenshots without altering the radio.
+# Purpose: Import and label EdgeTX screenshots, optionally removing verified originals.
 # Project version: 1.6.0
-# Updated: 2026-11-20
+# Updated: 2026-12-07
 # Authors: Christian Baun
 # Development assistance: OpenAI Codex CLI (code, tests and documentation)
 # SPDX-License-Identifier: Apache-2.0
@@ -24,7 +24,9 @@
 #    Version oder Vergrößerung beim früheren Import anders angegeben wurden.
 # 4. Ohne --apply werden nur die vorgesehenen Zieldateien angezeigt. Mit
 #    --apply wird in images/screenshots/ relativ zum Repository geschrieben.
-#    Die Originale auf der SD-Karte werden weder verändert noch gelöscht.
+#    Die Originale bleiben standardmäßig erhalten. Mit
+#    --erase-screenshots-on-radio werden erst nach erfolgreicher Prüfung
+#    die ausgewählten Originale mit lokaler Kopie gelöscht.
 #
 # Vorschau und Import brauchen Pillow ab 9.1 (unter Debian: python3-pil).
 # --help und --list funktionieren ohne Pillow.
@@ -60,6 +62,8 @@
 #                  Faktor 4 macht aus 128 × 64 Pixeln ein 512 × 256-PNG.
 #                  Nearest Neighbor hält die Pixelkanten scharf.
 # --apply          Speichert die PNGs; ohne diese Option nur Vorschau.
+# --erase-screenshots-on-radio
+#                  Nur mit --apply: geprüfte Originale nach dem Import löschen.
 #
 # Dateinamen und Zeitstempel
 # -------------------------
@@ -90,8 +94,10 @@
 import argparse
 from datetime import datetime
 from io import BytesIO
+import os
 from pathlib import Path
 import re
+import stat
 import sys
 
 from deploy import resolve_card
@@ -190,8 +196,27 @@ def choose_destination(directory, stem, content, pending):
         number += 1
 
 
+def file_identity(path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f'Not a regular screenshot file: {path}')
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def directory_identity(path):
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode):
+        raise ValueError(f'Not a screenshot directory: {path}')
+    return info.st_dev, info.st_ino
+
+
+def require_unchanged(identity, path, expected):
+    if identity(path) != expected:
+        raise ValueError(f'Changed during import: {path}')
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('--sd', type=Path, help='Mounted SD-card root (same detection as deploy.py)')
     parser.add_argument('--list', action='store_true', help='List available captures; no image conversion')
     parser.add_argument('--file', action='append', metavar='NAME',
@@ -204,9 +229,13 @@ def main():
     parser.add_argument('--scale', type=int, choices=range(1, 9), default=1,
                         help='Integer pixel enlargement, e.g. 4 for SW (default: native size)')
     parser.add_argument('--apply', action='store_true', help='Write PNGs (default: preview)')
+    parser.add_argument('--erase-screenshots-on-radio', action='store_true',
+                        help='With --apply, delete selected originals after verifying their local copies')
     args = parser.parse_args()
     if args.list and (args.apply or args.file):
         parser.error('--list cannot be combined with --apply or --file')
+    if args.erase_screenshots_on_radio and not args.apply:
+        parser.error('--erase-screenshots-on-radio requires --apply')
     if not args.list and not (args.display and args.view and args.lang):
         parser.error('Provide --display, --view and --lang, or use --list.')
     if args.radio and not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', args.radio):
@@ -248,13 +277,22 @@ def main():
     prefix.extend((args.view, args.lang, 'v' + version.lstrip('v')))
 
     pending = {}
+    erase = args.erase_screenshots_on_radio
+    originals, verified = {}, {}
+    if erase:
+        folder_id = directory_identity(folder)
     exports = index_imports(directory, args.display) if not args.file else {}
     for name in names:
         timestamp, source = captures[name]
         stamp = timestamp.strftime(STAMP)
-        image = load_capture(Image, folder / name, args.display)
+        original = folder / name
+        if erase:
+            originals[original] = file_identity(original)
+        image = load_capture(Image, original, args.display)
         known = existing_capture(Image, image, exports.get(stamp, ()))
         if known is not None:
+            if erase:
+                verified[known] = file_identity(known)
             print(f'Already imported: {name} -> {known.relative_to(ROOT)}')
             continue
         content = png_bytes(scaled(Image, image, args.scale))
@@ -262,6 +300,8 @@ def main():
         if args.scale > 1:
             stem += f'-{args.scale}x'
         path, is_new = choose_destination(directory, stem, content, pending)
+        if erase and path not in pending:
+            verified[path] = file_identity(path)
         action = 'Import' if is_new else 'Already present'
         print(f'{action}: {name} -> {path.relative_to(ROOT)} ({source})')
     if not args.apply:
@@ -272,7 +312,29 @@ def main():
     for path, content in pending.items():
         with path.open('xb') as output:
             output.write(content)
-    print(f'Imported {len(pending)} screenshot(s). SD card unchanged.')
+            if erase:
+                output.flush()
+                os.fsync(output.fileno())
+        if erase:
+            verified[path] = file_identity(path)
+            if path.read_bytes() != content:
+                raise ValueError(f'Could not verify local copy: {path}')
+    if not erase:
+        print(f'Imported {len(pending)} screenshot(s). SD card unchanged.')
+        return
+    # Finish checking the entire batch before removing any original.
+    for path, expected in verified.items():
+        require_unchanged(file_identity, path, expected)
+    require_unchanged(directory_identity, folder, folder_id)
+    for path, expected in originals.items():
+        require_unchanged(file_identity, path, expected)
+    print(f'Imported {len(pending)} screenshot(s).')
+    for path, expected in originals.items():
+        require_unchanged(directory_identity, folder, folder_id)
+        require_unchanged(file_identity, path, expected)
+        path.unlink()
+        print(f'Erased from SD card: {path.name}')
+    print(f'Erased {len(originals)} screenshot(s) from the SD card.')
 
 
 if __name__ == '__main__':

@@ -3,7 +3,7 @@
 -- File: SD/WIDGETS/APMon/main.lua
 -- Purpose: Render the color dashboard, full-screen project menu and language selection.
 -- Project version: 1.6.0
--- Updated: 2026-12-06
+-- Updated: 2026-12-07
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -573,7 +573,65 @@ local function refresh(widget, event, touch)
     closeFullScreen(widget)
     local left, right, gap = z.x + 6, z.x + z.w - 6, 8
     local width = right - left
-    local mode, voltage, lq = m:format('mode'), m:format('voltage'), 'LQ ' .. m:format('lq')
+    local mode, voltage, link = m:format('mode'), m:format('voltage'), m:format('lq')
+    local function drawCompactHeader(font, height, fontHeight, titleWidth, modeWidth)
+      local flags = font + CUSTOM_COLOR
+      local label = mode
+      if lcd.sizeText(label, flags) > modeWidth then
+        local clipped = fit(label, modeWidth - lcd.sizeText('...', flags), flags)
+        label = clipped == '' and '--' or clipped .. '...'
+      end
+      local mw = lcd.sizeText(label, flags)
+      local y = z.y + math.floor((height - fontHeight) / 2)
+      rect(z.x, z.y, z.w, height, info)
+      literal(left, y, project.title, bg, titleWidth, font)
+      literal(right - mw, y, label, bg, modeWidth, font)
+    end
+    if z.w >= 180 and z.h >= 150 then
+      local cards = {
+        {tr(m:batteryLabel()), voltage}, {'LQ', link},
+        {tr('Strom'), m:format('current')}, {tr('Verbr.'), m:format('used')},
+      }
+      local font = headingFont
+      local titleWidth, headerHeight = lcd.sizeText(project.title, font + CUSTOM_COLOR)
+      if titleWidth + gap + lcd.sizeText(mode, font + CUSTOM_COLOR) > width then
+        font = regularFont
+        titleWidth, headerHeight = lcd.sizeText(project.title, font + CUSTOM_COLOR)
+      end
+      local header, inset = headerHeight + 10, 7
+      local cardWidth = math.floor((width - gap) / 2)
+      local cardHeight = math.floor((z.h - header - 12 - gap) / 2)
+      local available = cardWidth - 2 * inset
+      local labelFlags = regularFont + CUSTOM_COLOR
+      local _, labelHeight = lcd.sizeText('Ag', labelFlags)
+      local function fitsCards(valueFont)
+        local flags = valueFont + CUSTOM_COLOR
+        if labelHeight + select(2, lcd.sizeText('Ag', flags)) + 6 > cardHeight then return false end
+        for _, card in ipairs(cards) do
+          if lcd.sizeText(card[1], labelFlags) > available
+              or lcd.sizeText(card[2], flags) > available then return false end
+        end
+        return true
+      end
+      local valueFont = DBLSIZE or headingFont
+      if not fitsCards(valueFont) then valueFont = headingFont end
+      if not fitsCards(valueFont) then valueFont = regularFont end
+      local modeWidth = width - titleWidth - gap
+      if modeWidth >= lcd.sizeText('--', font + CUSTOM_COLOR) and fitsCards(valueFont) then
+        drawCompactHeader(font, header, headerHeight, titleWidth, modeWidth)
+        local _, valueHeight = lcd.sizeText('Ag', valueFont + CUSTOM_COLOR)
+        for i, card in ipairs(cards) do
+          local x = left + ((i - 1) % 2) * (cardWidth + gap)
+          local y = z.y + header + 6 + math.floor((i - 1) / 2) * (cardHeight + gap)
+          local labelY = y + math.floor((cardHeight - labelHeight - valueHeight - 4) / 2)
+          rect(x, y, cardWidth, cardHeight, panel)
+          literal(x + inset, labelY, card[1], info, available, regularFont)
+          literal(x + inset, labelY + labelHeight + 4, card[2], normal, available, valueFont)
+        end
+        return
+      end
+    end
+    local lq = 'LQ ' .. link
     if voltage ~= '--' and m.betaflight and m.batteryKind ~= 'pack' then
       voltage = tr(m:batteryLabel()) .. ' ' .. voltage
     end
@@ -585,16 +643,9 @@ local function refresh(widget, event, touch)
       local lqWidth = lcd.sizeText(lq, valueFlags)
       if modeWidth < lcd.sizeText('--', headerFlags) or z.h < headerHeight + valueHeight + 10
           or lcd.sizeText(voltage, valueFlags) + lqWidth + gap > width then return false end
-      if lcd.sizeText(mode, headerFlags) > modeWidth then
-        local clipped = fit(mode, modeWidth - lcd.sizeText('...', headerFlags), headerFlags)
-        mode = clipped == '' and '--' or clipped .. '...'
-      end
       local header = headerHeight + 6
       local y = z.y + header + math.floor((z.h - header - valueHeight) / 2)
-      local mw = lcd.sizeText(mode, headerFlags)
-      rect(z.x, z.y, z.w, header, info)
-      literal(left, z.y + 3, project.title, bg, titleWidth, headerFont)
-      literal(right - mw, z.y + 3, mode, bg, modeWidth, headerFont)
+      drawCompactHeader(headerFont, header, headerHeight, titleWidth, modeWidth)
       literal(left, y, voltage, normal, width - lqWidth - gap, valueFont)
       literal(right - lqWidth, y, lq, normal, lqWidth, valueFont)
       return true
@@ -892,8 +943,8 @@ local function refresh(widget, event, touch)
       text(left, top, 'Keine Bilanz vorhanden', info, inner)
       if tracker.active then text(left, top + layout.step, 'Aufzeichnung läuft', normal, inner) end
     elseif widget.view == 'summaryDetail' then
-      local notes = summary.notes(phase)
-      if #notes == 0 then notes[1] = 'Keine Datenlücke erkannt' end
+      local notes, altitudeNote = summary.notes(phase, true)
+      if #notes == 0 and not altitudeNote then notes[1] = 'Keine Datenlücke erkannt' end
       local width = #notes > 5 and half - 4 or inner
       for i, note in ipairs(notes) do
         local x = left + (i > 5 and half + 4 or 0)
@@ -905,6 +956,9 @@ local function refresh(widget, event, touch)
         else
           text(x, y, note, normal, width)
         end
+      end
+      if altitudeNote then
+        text(left, top + math.min(#notes, 5) * layout.step, altitudeNote, normal, inner)
       end
       text(left, back - layout.step, phase.gaps and 'Kein Beleg für RC-Ausfall'
         or 'Armed-Zeit, nicht Flugzeit', info, inner)

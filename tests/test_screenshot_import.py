@@ -3,7 +3,7 @@
 # File: tests/test_screenshot_import.py
 # Purpose: Check screenshot selection, pixel conversion, naming and safe import.
 # Project version: 1.6.0
-# Updated: 2026-11-20
+# Updated: 2026-12-07
 # Authors: Christian Baun
 # Development assistance: OpenAI Codex CLI (code, tests and documentation)
 # SPDX-License-Identifier: Apache-2.0
@@ -31,6 +31,9 @@ except ImportError:
 
 @unittest.skipIf(Image is None, 'Pillow is not installed')
 class ScreenshotImportTests(unittest.TestCase):
+    sw_args = ('--display', 'sw', '--view', 'overview', '--lang', 'en')
+    erase_flag = '--erase-screenshots-on-radio'
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -100,6 +103,86 @@ class ScreenshotImportTests(unittest.TestCase):
         self.assertIn('No BMP or PNG screenshots found',
                       self.run_import('--display', 'sw', '--view', 'menu', '--lang', 'de', '--apply'))
         self.assertFalse(self.output.exists())
+
+    def test_erase_requires_apply_and_is_not_allowed_with_list(self):
+        capture = self.make_sw_bmp('screen-2026-11-20-090305.bmp')
+        for args in (self.sw_args, ('--list',), ('--list', '--apply')):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                self.run_import(*args, self.erase_flag)
+        self.assertTrue(capture.is_file())
+        self.assertFalse(self.output.exists())
+
+    def test_erase_only_selected_original_after_import(self):
+        capture = self.make_sw_bmp('screen-2026-11-20-090305.bmp')
+        other = self.make_sw_bmp('screen-2026-11-20-090306.bmp')
+        unrelated = self.files / 'readme.txt'
+        unrelated.write_text('leave me alone')
+        link = self.files / 'linked.bmp'
+        link.symlink_to(other)
+        output = self.run_import(*self.sw_args, '--file', capture.name, '--apply', self.erase_flag)
+        self.assertIn('Imported 1 screenshot', output)
+        self.assertIn(f'Erased from SD card: {capture.name}', output)
+        self.assertFalse(capture.exists())
+        self.assertEqual(set(self.files.iterdir()), {other, unrelated, link})
+        with Image.open(next(self.output.iterdir())) as image:
+            self.assertEqual(image.size, (128, 64))
+
+    def test_erase_uses_verified_existing_import_without_creating_another(self):
+        capture = self.make_sw_bmp('screen-2026-11-20-090305.bmp')
+        self.run_import(*self.sw_args, '--scale', '4', '--apply')
+        image = next(self.output.iterdir())
+        content = image.read_bytes()
+        output = self.run_import('--display', 'sw', '--view', 'menu', '--lang', 'de',
+                                 '--apply', self.erase_flag)
+        self.assertIn('Imported 0 screenshot', output)
+        self.assertIn('Erased 1 screenshot', output)
+        self.assertFalse(capture.exists())
+        self.assertEqual(list(self.output.iterdir()), [image])
+        self.assertEqual(image.read_bytes(), content)
+
+    def test_conversion_failure_leaves_all_originals(self):
+        good = self.make_sw_bmp('screen-2026-11-20-090306.bmp')
+        bad = self.files / 'screen-2026-11-20-090305.bmp'
+        bad.write_bytes(b'broken BMP')
+        with self.assertRaises(OSError):
+            self.run_import(*self.sw_args, '--apply', self.erase_flag)
+        self.assertEqual(set(self.files.iterdir()), {good, bad})
+        self.assertFalse(self.output.exists())
+
+    def test_later_write_failure_leaves_all_originals(self):
+        first = self.make_sw_bmp('screen-2026-11-20-090306.bmp')
+        second = self.make_sw_bmp('screen-2026-11-20-090305.bmp')
+        open_file = Path.open
+
+        def fail_second(path, mode='r', *args, **kwargs):
+            if mode == 'xb' and path.name.endswith('090305.png'):
+                raise OSError('simulated write failure')
+            return open_file(path, mode, *args, **kwargs)
+
+        with patch.object(Path, 'open', fail_second), self.assertRaisesRegex(OSError, 'write failure'):
+            self.run_import(*self.sw_args, '--apply', self.erase_flag)
+        self.assertEqual(set(self.files.iterdir()), {first, second})
+        self.assertEqual(len(list(self.output.glob('*.png'))), 1)
+
+    def test_failed_read_back_leaves_original(self):
+        capture = self.make_sw_bmp('screen-2026-11-20-090305.bmp')
+        with patch.object(Path, 'read_bytes', return_value=b'unexpected local content'), \
+                self.assertRaisesRegex(ValueError, 'Could not verify local copy'):
+            self.run_import(*self.sw_args, '--apply', self.erase_flag)
+        self.assertTrue(capture.is_file())
+
+    def test_changed_original_is_not_deleted(self):
+        capture = self.make_sw_bmp('screen-2026-11-20-090305.bmp')
+        encode = import_screenshots.png_bytes
+
+        def change_original(image):
+            capture.write_bytes(b'changed after loading')
+            return encode(image)
+
+        with patch.object(import_screenshots, 'png_bytes', change_original), \
+                self.assertRaisesRegex(ValueError, 'Changed during import'):
+            self.run_import(*self.sw_args, '--apply', self.erase_flag)
+        self.assertEqual(capture.read_bytes(), b'changed after loading')
 
     def test_inventory_and_mtime_for_renamed_capture(self):
         capture = self.files / 'menu.png'

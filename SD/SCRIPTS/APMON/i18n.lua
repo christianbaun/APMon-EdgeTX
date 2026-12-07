@@ -3,7 +3,7 @@
 -- File: SD/SCRIPTS/APMON/i18n.lua
 -- Purpose: Provide the extensible GUI language registry, translations and fallback rules.
 -- Project version: 1.6.0
--- Updated: 2026-12-06
+-- Updated: 2026-12-07
 -- Authors: Christian Baun
 -- Development assistance: OpenAI Codex CLI (code, tests and documentation)
 -- SPDX-License-Identifier: Apache-2.0
@@ -222,6 +222,8 @@ mAh-Zähler unterbrochen|mAh counter interrupted
 Kein mAh-Verbrauch|Charge used unavailable
 Rel. Höhe: nicht zugew.|Rel. alt.: not mapped
 Rel. Höhe: keine Werte|Rel. alt.: no readings
+Relative Höhe: keine Quelle zugeordnet|Relative altitude: no source configured
+Relative Höhe: keine Werte aufgezeichnet|Relative altitude: no readings recorded
 Keine Datenlücke erkannt|No data gap detected
 Speicher knapp|Not enough memory
 Werkzeug nicht ladbar|Tool could not be loaded

@@ -226,9 +226,9 @@ Die Tabelle nennt die auf Hardware getesteten APMon-Versionen. Ein Strich bedeut
 | Sender (Displaytyp, Auflösung) | ArduPilot über MAVLink | Betaflight über CRSF |
 | --- | --- | --- |
 | GX15 (Farbe, 480 × 320) | 1.2.0, 1.5.2 | 1.1.0, 1.2.0 |
-| TX15 (Farbe, 480 × 320) | 1.2.0 | 1.4.1, 1.5.0, 1.5.1, 1.5.2 |
-| TX16S MK3 (Farbe, 800 × 480) | 1.2.0, 1.5.2 | 1.5.2 |
-| GX12 (S/W, 128 × 64) | 1.2.0 | 1.1.0, 1.4.1, 1.5.2 |
+| TX15 (Farbe, 480 × 320) | 1.2.0 | 1.4.1, 1.5.0, 1.5.1, 1.5.2, 1.6.0 |
+| TX16S MK3 (Farbe, 800 × 480) | 1.2.0, 1.5.2, 1.6.0 | 1.5.2 |
+| GX12 (S/W, 128 × 64) | 1.2.0, 1.6.0 | 1.1.0, 1.4.1, 1.5.2 |
 | RadioMaster Zorro (S/W, 128 × 64) | 1.0.0 | — |
 | Boxer (S/W, 128 × 64) | — | 1.5.2 |
 | Andere Sender (je nach Modell) | — | — |
@@ -403,7 +403,9 @@ WIDGETS/                   # nur im COLOR-Paket
 
 Für eine kleinere Zone dasselbe **APMon**-Widget hinzufügen und in den
 EdgeTX-Widget-Einstellungen **Display → Compact** wählen. **Standard** bleibt
-die Voreinstellung. Die Kachel zeigt Akkuspannung, RC-Linkqualität und Flugmodus.
+die Voreinstellung. Kleine Kacheln zeigen Akkuspannung, RC-Linkqualität und
+Flugmodus. Hohe Kacheln mit ausreichend Platz zeigen zusätzlich Strom und
+verbrauchte mAh in eigenen Feldern. Siehe [Viertel- und Halbfenster nebeneinander auf der TX15 (Englisch)](images/screenshots/apmon-color-tx15-compact-tiles-betaflight-quarter-and-half-four-cards-en-v1.6.0-2026-12-07-104540.png).
 Fehlende oder veraltete Werte erscheinen als `--`. Im Vollbild stehen wie gewohnt
 Übersicht, HUD und Diagnose zur Verfügung. Beim Zurückgehen erscheint wieder
 die Kachel. Wie gut kleine Zonen lesbar sind, hängt von Senderlayout und Schriftgrößen ab.
@@ -459,11 +461,11 @@ gespeichert. Ohne Kennung, bei anderer Firmware oder widersprüchlichen
 Daten bleibt die bisherige Auswahl erhalten. Über MAVLink kann während
 der kurzen Abfrage die Versionsmeldung ausbleiben. Empfängt APMon
 ArduPilot-Statuspakete, kann die Firmware aber nicht bestätigen, meldet es
-den Empfang separat und lässt das Profil unverändert. Auf der GX15 mit
-APMon 1.5.2 kamen FC-Status und Meldungen an, obwohl die Erkennung uneindeutig
-blieb. Das bekannte Profil beibehalten oder manuell wählen. Die normale
+den Empfang separat und lässt das Profil unverändert. Beim GX12-Test mit
+APMon 1.6.0 kamen ArduPilot-Statuspakete an, während noch das Betaflight-Profil
+ausgewählt war. Das bekannte Profil beibehalten oder manuell wählen. Die normale
 Überwachung bleibt passiv. APMon ändert keine FC-Einstellungen.
-[GX15: nicht eindeutig erkannt, Profil unverändert](images/screenshots/apmon-color-gx15-firmware-detect-ardupilot-inconclusive-de-v1.5.2-2026-12-01-160701.png) ·
+[GX12: Status empfangen, Firmware unbestätigt, Profil unverändert (Englisch)](images/screenshots/apmon-sw-gx12-firmware-detect-ardupilot-status-only-profile-unchanged-en-v1.6.0-2026-12-07-111705.png) ·
 [TX15: Betaflight erkannt, Profil gespeichert](images/screenshots/apmon-color-tx15-fc-profile-betaflight-detected-de-v1.5.0-2026-12-01-143334.png).
 
 ### Automatisches Deployment unter Linux
@@ -535,8 +537,14 @@ BMP- und PNG-Aufnahmen landen zum Beispiel als
 im Repository. Datum und Uhrzeit stammen aus dem EdgeTX-Dateinamen oder,
 bei umbenannten Aufnahmen, aus der lokalen Dateiänderungszeit. Ohne
 `--scale` bleiben die Originalmaße erhalten. Identische Importe werden
-übersprungen, Namenskollisionen nummeriert. Die SD-Karte und vorhandene
-README-Bilder bleiben unverändert.
+übersprungen, Namenskollisionen nummeriert. Standardmäßig bleibt die SD-Karte
+unverändert.
+
+Mit **`--erase-screenshots-on-radio`** zusätzlich zu `--apply` löscht das
+Skript die ausgewählten Originale aus `SCREENSHOTS`, nachdem alle lokalen
+Kopien geprüft wurden. Das gilt auch für passende Kopien aus einem früheren
+Import. Mit `--file NAME` lässt sich die Auswahl begrenzen. Schlägt das
+Konvertieren, Schreiben oder Prüfen fehl, beginnt das Skript nicht mit dem Löschen.
 
 ## Bedienung
 
@@ -899,9 +907,9 @@ für einen RC-Verbindungsabbruch**. Ein Telemetrieausfall zählt nie als Entarme
 | --- | --- |
 | ![Vollständige Armed-Bilanz auf der GX15 mit sieben Sekunden Armed-Zeit](images/screenshots/apmon-color-gx15-summary-de-v0.7.0-2026-11-22-193156.png) | ![Bilanzdetails ohne erfasste Lücken und ohne konfigurierte relative Höhenquelle](images/screenshots/apmon-color-gx15-summary-details-de-v0.7.0-2026-11-22-193157.png) |
 
-| TX16S MK3 mit v0.7.0: Vollständige Bilanz | Details derselben Phase |
+| TX16S MK3 mit v1.6.0: Aufzeichnung vollständig (Englisch) | Details derselben Phase (Englisch) |
 | --- | --- |
-| ![Vollständige Armed-Bilanz auf der TX16S MK3 mit fünf Sekunden Armed-Zeit](images/screenshots/apmon-color-tx16s-mk3-summary-de-v0.7.0-2026-11-22-192238.png) | ![Bilanzdetails ohne erfasste Lücken und ohne konfigurierte relative Höhenquelle](images/screenshots/apmon-color-tx16s-mk3-summary-details-de-v0.7.0-2026-11-22-192241.png) |
+| ![Vollständige Aufzeichnung auf der TX16S MK3 mit 1 Minute 48 Sekunden Armed-Zeit und einem Strich bei der maximalen relativen Höhe](images/screenshots/apmon-color-tx16s-mk3-summary-ardupilot-recording-complete-en-v1.6.0-2026-12-07-101647.png) | ![Bilanzdetails mit dem Hinweis, dass keine relative Höhenquelle zugeordnet war](images/screenshots/apmon-color-tx16s-mk3-summary-details-ardupilot-relative-altitude-not-mapped-en-v1.6.0-2026-12-07-101653.png) |
 
 ## Sensoren konfigurieren
 
